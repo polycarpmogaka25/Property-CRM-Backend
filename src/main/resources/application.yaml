@@ -24,6 +24,13 @@ jwt:
 
 server:
   port: 8080
+
 google:
   oauth:
-    client-id: ${GOOGLE_CLIENT_ID:your-google-client-id.apps.googleusercontent.com}
+    client-id: ${GOOGLE_CLIENT_ID:981512260568-3c2obpda26n14bob3e091qt4cuutpqel.apps.googleusercontent.com}
+
+MPESA_KEY: ${MPESA_KEY:your-consumer-key-here}
+MPESA_SECRET: ${MPESA_SECRET:your-consumer-secret-here}
+MPESA_SHORTCODE: ${MPESA_SHORTCODE:174379}
+MPESA_PASSKEY: ${MPESA_PASSKEY:your-lipa-na-mpesa-passkey-here}
+MPESA_CALLBACK: ${MPESA_CALLBACK:https://your-ngrok-domain.ngrok-free.app/mpesa/callback}

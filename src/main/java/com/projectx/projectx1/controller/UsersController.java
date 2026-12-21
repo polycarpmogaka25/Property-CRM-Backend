@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -42,14 +43,10 @@ public class UsersController {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
     }
-
-    @Operation(
-            summary = "Google Sign-In / Registration",
-            description = "Verifies a Google ID token. Logs in existing users or registers new users automatically, returning a JWT."
-    )
+    @SecurityRequirements
+    @Operation(summary = "Google Sign-In / Registration", description = "Verifies a Google ID token. Logs in existing users or registers new users automatically, returning a JWT.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Authenticated successfully",
-                    content = @Content(schema = @Schema(implementation = AuthResponse.class))),
+            @ApiResponse(responseCode = "200", description = "Authenticated successfully", content = @Content(schema = @Schema(implementation = AuthResponse.class))),
             @ApiResponse(responseCode = "401", description = "Invalid or expired Google ID token"),
             @ApiResponse(responseCode = "403", description = "Cannot register as ADMIN or account is disabled")
     })
@@ -108,6 +105,7 @@ public class UsersController {
                         .email(email)
                         .fullName(fullName)
                         .provider(AuthProvider.GOOGLE)
+                        .enabled(true)
                         .build();
                 case LANDLORD -> Landlord.builder()
                         .email(email)
@@ -139,24 +137,19 @@ public class UsersController {
     }
 
 
-
-    @Operation(
-            summary = "User login",
-            description = "Authenticates a user by email and password and returns a JWT token."
-    )
+    @SecurityRequirements
+    @Operation(summary = "User login", description = "Authenticates a user by email and password and returns a JWT token.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Login successful",
-                    content = @Content(schema = @Schema(implementation = AuthResponse.class))),
-            @ApiResponse(responseCode = "401", description = "Invalid email or password",
-                    content = @Content),
-            @ApiResponse(responseCode = "403", description = "Account is disabled",
-                    content = @Content)
+            @ApiResponse(responseCode = "200", description = "Login successful", content = @Content(schema = @Schema(implementation = AuthResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Invalid email or password", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Account is disabled", content = @Content)
     })
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+
         var userOpt = userRepository.findByEmailIgnoreCase(request.email());
 
-        if (userOpt.isEmpty() || !passwordEncoder.matches(request.password(), userOpt.get().getPasswordHash())) {
+        if (userOpt.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Invalid email or password."));
         }
@@ -168,17 +161,23 @@ public class UsersController {
                     .body(Map.of("error", "Account is disabled."));
         }
 
+        if (user.getPasswordHash() == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "This account uses Google Sign-In. Please log in with Google."));
+        }
+
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Invalid email or password."));
+        }
+
         var authResponse = jwtService.generateToken(user.getId(), user.getEmail(), user.getRole());
         return ResponseEntity.ok(authResponse);
     }
 
-    @Operation(
-            summary = "Register a user",
-            description = "Publicly registers a user. Blocks ADMIN self-registration."
-    )
+    @Operation(summary = "Register a user", description = "Publicly registers a user. Blocks ADMIN self-registration.")
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "User registered",
-                    content = @Content(schema = @Schema(implementation = RegisterResponse.class))),
+            @ApiResponse(responseCode = "201", description = "User registered", content = @Content(schema = @Schema(implementation = RegisterResponse.class))),
             @ApiResponse(responseCode = "400", description = "Invalid role or email already exists"),
             @ApiResponse(responseCode = "403", description = "Cannot self-register as ADMIN")
     })
@@ -193,31 +192,31 @@ public class UsersController {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Email is already registered."));
         }
-
+        var email = request.email().trim().toLowerCase(Locale.ROOT);
         String encodedPassword = passwordEncoder.encode(request.password());
 
         User user = switch (request.role()) {
             case AGENT -> Agent.builder()
-                    .email(request.email())
+                    .email(email)
                     .passwordHash(encodedPassword)
                     .fullName(request.fullName())
                     .phoneNumber(request.phoneNumber())
                     .build();
             case LANDLORD -> Landlord.builder()
-                    .email(request.email())
+                    .email(email)
                     .passwordHash(encodedPassword)
                     .fullName(request.fullName())
                     .phoneNumber(request.phoneNumber())
                     .build();
             case TENANT -> Tenant.builder()
-                    .email(request.email())
+                    .email(email)
                     .passwordHash(encodedPassword)
                     .fullName(request.fullName())
                     .phoneNumber(request.phoneNumber())
                     .unitNumber(request.unitNumber())
                     .build();
             case CARETAKER -> Caretaker.builder()
-                    .email(request.email())
+                    .email(email)
                     .passwordHash(encodedPassword)
                     .fullName(request.fullName())
                     .phoneNumber(request.phoneNumber())
@@ -226,7 +225,7 @@ public class UsersController {
                     .build();
             case ADMIN -> throw new IllegalStateException("Handled above");
         };
-
+        user.setEnabled(true);
         User saved = userRepository.save(user);
 
         return ResponseEntity.status(HttpStatus.CREATED)

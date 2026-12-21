@@ -1,7 +1,7 @@
 package com.projectx.projectx1.dto.entity;
 
-import com.projectx.projectx1.domain.UnitStatus;
-import com.projectx.projectx1.domain.UnitType;
+import com.projectx.projectx1.dto.UnitStatus;
+import com.projectx.projectx1.dto.UnitType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -54,7 +54,7 @@ public class Unit {
     @JoinColumn(name = "reserved_by_tenant_id")
     private Tenant reservedByTenant;
 
-    private Instant reservedUntil; // Allows auto-releasing stale reservations
+    private Instant reservedUntil;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
