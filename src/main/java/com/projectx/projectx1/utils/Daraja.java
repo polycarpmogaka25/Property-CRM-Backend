@@ -12,8 +12,9 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 @Service
 public class Daraja {
 
-     private static final ParameterizedTypeReference MAP_TYPE =
-            new ParameterizedTypeReference<>() {};
+     private static final ParameterizedTypeReference<Map<String, Object>> MAP_TYPE =
+             new ParameterizedTypeReference<>() {
+             };
 
     private final RestClient client;
     private final String key;
