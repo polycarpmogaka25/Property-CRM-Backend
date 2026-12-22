@@ -38,7 +38,9 @@ import java.util.UUID;
 public class MaintenanceRequestController {
 
     private final MaintenanceRequestRepository maintenanceRepository;
+
     private final UnitRepository unitRepository;
+
     private final UserRepository userRepository;
 
     @Operation(

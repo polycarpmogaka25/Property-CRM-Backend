@@ -48,6 +48,15 @@ public class ViewingAppointment {
     @Column(nullable = false)
     private Instant scheduledAt;
 
+    private Instant confirmationDeadline;
+    private Instant proposedAt;
+    private String timeZone;
+    private String meetingPoint;
+    private String statusReason;
+
+    @Version
+    private Long version;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default

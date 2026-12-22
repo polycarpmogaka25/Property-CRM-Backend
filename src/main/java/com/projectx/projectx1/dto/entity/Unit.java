@@ -45,6 +45,25 @@ public class Unit {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal depositAmount;
 
+    @Column(nullable = false, length = 3)
+    @Builder.Default
+    private String currency = "KES";
+
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean readyForListing = true;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean archived = false;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean moveInChargesCleared = false;
+
+    private String activeLeaseRef;
+    private Instant lastAvailabilityCheckAt;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default
@@ -61,6 +80,36 @@ public class Unit {
 
     @Column(nullable = false)
     private Instant updatedAt;
+
+    @Version
+    private Long version;
+
+    @Transient
+    public long getRentMinor() {
+        return monthlyRent.movePointRight(2).longValueExact();
+    }
+
+    public void setRentMinor(long rentMinor) {
+        this.monthlyRent = BigDecimal.valueOf(rentMinor, 2);
+    }
+
+    @Transient
+    public long getDepositMinor() {
+        return depositAmount.movePointRight(2).longValueExact();
+    }
+
+    public void setDepositMinor(long depositMinor) {
+        this.depositAmount = BigDecimal.valueOf(depositMinor, 2);
+    }
+
+    @Transient
+    public UUID getReservedByTenantId() {
+        return reservedByTenant == null ? null : reservedByTenant.getId();
+    }
+
+    public void setReservedByTenantId(UUID tenantId) {
+        this.reservedByTenant = tenantId == null ? null : Tenant.builder().id(tenantId).build();
+    }
 
     @PrePersist
     protected void onCreate() {

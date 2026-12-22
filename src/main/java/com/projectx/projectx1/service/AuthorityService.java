@@ -2,7 +2,7 @@ package com.projectx.projectx1.service;
 
 import com.projectx.projectx1.dto.UserRole;
 import com.projectx.projectx1.dto.entity.entity.StaffAssignment;
-import com.projectx.projectx1.dto.entity.entity.Property;
+import com.projectx.projectx1.dto.entity.Property;
 import com.projectx.projectx1.dto.repo.StaffAssignmentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;

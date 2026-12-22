@@ -8,7 +8,6 @@ import lombok.experimental.SuperBuilder;
 
 import static com.projectx.projectx1.dto.AuthProvider.LOCAL;
 
-@Entity
 @Table(name = "landlords")
 @DiscriminatorValue("LANDLORD")
 @Getter

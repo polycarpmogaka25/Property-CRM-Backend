@@ -10,7 +10,6 @@ import lombok.experimental.SuperBuilder;
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
 @Table(name = "viewing_appointments", indexes = {
         @Index(name = "idx_viewing_scheduled_status", columnList = "scheduledAt, status"),
         @Index(name = "idx_viewing_tenant", columnList = "tenant_id")

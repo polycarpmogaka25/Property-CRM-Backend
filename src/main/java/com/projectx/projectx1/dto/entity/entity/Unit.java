@@ -10,7 +10,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
 @Table(name = "units", uniqueConstraints = {
         @UniqueConstraint(name = "uk_property_unit_number", columnNames = {"property_id", "unitNumber"})
 }, indexes = {

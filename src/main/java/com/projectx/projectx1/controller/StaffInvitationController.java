@@ -2,6 +2,9 @@ package com.projectx.projectx1.controller;
 
 import com.projectx.projectx1.dto.AuthProvider;
 import com.projectx.projectx1.dto.UserRole;
+import com.projectx.projectx1.dto.entity.Agent;
+import com.projectx.projectx1.dto.entity.Caretaker;
+import com.projectx.projectx1.dto.entity.Landlord;
 import com.projectx.projectx1.dto.entity.User;
 import com.projectx.projectx1.dto.entity.entity.StaffAssignment;
 import com.projectx.projectx1.dto.entity.entity.StaffInvitation;
@@ -21,8 +24,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 
@@ -48,11 +53,17 @@ import java.util.*;
 public class StaffInvitationController {
 
     private final StaffInvitationRepository invitationRepo;
+
     private final StaffAssignmentRepository assignmentRepo;
+
     private final PropertyRepository propertyRepo;
+
     private final UserRepository userRepo;
+
     private final PasswordEncoder passwordEncoder;
+
     private final AuthorityService authority;
+
     private final AuditService auditService;
 
     public record InviteRequest(

@@ -3,7 +3,7 @@ package com.projectx.projectx1.controller;
 import module java.base;
 import com.projectx.projectx1.config.DeadlinePolicy;
 import com.projectx.projectx1.dto.UnitStatus;
-import com.projectx.projectx1.dto.entity.VacationNotice;
+import com.projectx.projectx1.dto.entity.entity.VacationNotice;
 import com.projectx.projectx1.dto.entity.entity.DepositSettlement;
 import com.projectx.projectx1.dto.repo.DepositSettlementRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;

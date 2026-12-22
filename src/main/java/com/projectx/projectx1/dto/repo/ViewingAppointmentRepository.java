@@ -8,7 +8,9 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Collection;
 import java.util.UUID;
+import java.time.Instant;
 
 @Repository
 public interface ViewingAppointmentRepository extends JpaRepository<ViewingAppointment, UUID> {
@@ -23,4 +25,7 @@ public interface ViewingAppointmentRepository extends JpaRepository<ViewingAppoi
     List<ViewingAppointment> findAllVisibleToUser(@Param("userId") UUID userId);
 
     List<ViewingAppointment> findAllByPropertyIdAndStatus(UUID propertyId, ViewingStatus status);
+
+    boolean existsByHostIdAndStatusInAndScheduledAtBetween(
+            UUID hostId, Collection<ViewingStatus> statuses, Instant start, Instant end);
 }

@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-@Entity
 @Table(name = "properties", indexes = {
         @Index(name = "idx_property_code", columnList = "propertyCode", unique = true),
         @Index(name = "idx_property_location", columnList = "location")

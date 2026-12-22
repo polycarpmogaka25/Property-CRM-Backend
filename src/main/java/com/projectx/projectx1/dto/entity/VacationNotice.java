@@ -11,7 +11,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-@Entity
 @Table(name = "vacation_notices", indexes = {
         @Index(name = "idx_vacation_move_out_date", columnList = "intendedMoveOutDate"),
         @Index(name = "idx_vacation_status", columnList = "status")

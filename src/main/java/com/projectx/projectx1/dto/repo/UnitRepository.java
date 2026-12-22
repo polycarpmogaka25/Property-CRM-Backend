@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 import java.time.Instant;
 import java.util.List;
@@ -52,4 +54,8 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
     int releaseExpiredReservations(@Param("now") Instant now);
 
     Optional<Unit> findFirstByReservedByTenantIdOrderByUpdatedAtDesc(UUID tenantId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM Unit u WHERE u.id = :id")
+    Optional<Unit> findByIdForUpdate(@Param("id") UUID id);
 }

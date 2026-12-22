@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-@Entity
 @Table(name = "maintenance_requests", indexes = {
         @Index(name = "idx_maintenance_status_priority", columnList = "status, priority"),
         @Index(name = "idx_maintenance_unit", columnList = "unit_id")

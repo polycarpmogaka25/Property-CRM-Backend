@@ -25,8 +25,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuditQueueController {
 
     private final AuditEventRepository auditRepo;
+
     private final ReconciliationCaseRepository reconRepo;
+
     private final AuthorityService authority;
+
     private final AuditService auditService;
 
     @Operation(summary = "View property audit history and open reconciliation backlog")

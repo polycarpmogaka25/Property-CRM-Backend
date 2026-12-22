@@ -1,7 +1,9 @@
 package com.projectx.projectx1.controller;
 
+import com.projectx.projectx1.dto.repo.PaymentAttempt;
+import com.projectx.projectx1.dto.repo.PaymentAttemptRepository;
+import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.service.AuditService;
-import com.projectx.projectx1.dto.repo.*;
 import com.projectx.projectx1.service.AuthorityService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,12 +21,10 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api/payments")
@@ -33,8 +33,11 @@ import java.util.UUID;
 public class PaymentController {
 
     private final PaymentAttemptRepository attempts;
+
     private final UnitRepository units;
+
     private final AuthorityService authority;
+
     private final AuditService audit;
 
     public record InitiatePaymentRequest(

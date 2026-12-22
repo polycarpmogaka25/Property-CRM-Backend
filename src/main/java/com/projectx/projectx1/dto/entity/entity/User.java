@@ -1,6 +1,5 @@
 package com.projectx.projectx1.dto.entity.entity;
 
-import module java.base;
 import com.projectx.projectx1.dto.AuthProvider;
 import jakarta.persistence.*;
 import lombok.*;
@@ -11,7 +10,12 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import static com.projectx.projectx1.dto.AuthProvider.LOCAL;
 
-@Entity
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
 @Table(name = "users", indexes = {
         @Index(name = "idx_users_email", columnList = "email", unique = true)
 })

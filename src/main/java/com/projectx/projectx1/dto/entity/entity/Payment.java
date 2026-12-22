@@ -11,7 +11,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
 @Table(name = "payments", indexes = {
         @Index(name = "idx_payment_reference", columnList = "transactionReference", unique = true),
         @Index(name = "idx_payment_status", columnList = "status")

@@ -42,6 +42,8 @@ public abstract class User implements UserDetails {
     @Column(length = 25)
     private String phoneNumber;
 
+    private UUID invitedById;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private com.projectx.projectx1.dto.UserRole role;

@@ -239,41 +239,42 @@ public class UsersController {
             var user = userRepository.findById(currentUser.id())
                     .orElseThrow(() -> new IllegalArgumentException("User not found."));
 
-            UserProfileResponse.TenantResidenceInfo residence = null;
+            UserProfileResponse.ReservationInfo reservation = null;
+            UserProfileResponse.ResidenceInfo residence = null;
 
             if (currentUser.role() == UserRole.TENANT) {
-                residence = unitRepository.findFirstByReservedByTenantIdOrderByUpdatedAtDesc(currentUser.id())
-                        .map(unit -> {
-                            var property = unit.getProperty();
-                            var agent = property != null ? property.getAgent() : null;
-
-                            var moveInDate = paymentRepository
-                                    .findFirstByTenantIdAndUnitIdAndStatusOrderByPaidAtAsc(
-                                            currentUser.id(), unit.getId(), PaymentStatus.COMPLETED)
-                                    .map(Payment::getPaidAt)
-                                    .orElse(null);
-
-                            long yearsLived = 0L;
-                            if (moveInDate != null) {
-                                yearsLived = ChronoUnit.YEARS.between(
-                                        moveInDate.atZone(ZoneOffset.UTC).toLocalDate(),
-                                        LocalDate.now(ZoneOffset.UTC)
-                                );
-                            }
-
-                            return new UserProfileResponse.TenantResidenceInfo(
-                                    unit.getId(),
-                                    unit.getUnitNumber(),
-                                    unit.getStatus(),
-                                    property != null ? property.getId() : null,
-                                    property != null ? property.getName() : null,
-                                    agent != null ? agent.getFullName() : null,
-                                    agent != null ? agent.getPhoneNumber() : null,
-                                    moveInDate,
-                                    yearsLived
-                            );
-                        })
+                var unit = unitRepository.findFirstByReservedByTenantIdOrderByUpdatedAtDesc(currentUser.id())
                         .orElse(null);
+                if (unit != null) {
+                    var property = unit.getProperty();
+                    if (unit.getStatus() == UnitStatus.RESERVED) {
+                        reservation = new UserProfileResponse.ReservationInfo(
+                                unit.getId(),
+                                unit.getUnitNumber(),
+                                property != null ? property.getId() : null,
+                                property != null ? property.getName() : null,
+                                unit.getReservedUntil()
+                        );
+                    } else if (unit.getStatus() == UnitStatus.OCCUPIED) {
+                        var agent = property != null ? property.getAgent() : null;
+                        var moveInDate = paymentRepository
+                                .findFirstByTenantIdAndUnitIdAndStatusOrderByPaidAtAsc(
+                                        currentUser.id(), unit.getId(), PaymentStatus.COMPLETED)
+                                .map(Payment::getPaidAt)
+                                .orElse(null);
+
+                        long yearsLived = moveInDate == null ? 0L : ChronoUnit.YEARS.between(
+                                moveInDate.atZone(ZoneOffset.UTC).toLocalDate(),
+                                LocalDate.now(ZoneOffset.UTC));
+                        residence = new UserProfileResponse.ResidenceInfo(
+                                unit.getId(), unit.getUnitNumber(), unit.getStatus(),
+                                property != null ? property.getId() : null,
+                                property != null ? property.getName() : null,
+                                agent != null ? agent.getFullName() : null,
+                                agent != null ? agent.getPhoneNumber() : null,
+                                moveInDate, yearsLived);
+                    }
+                }
             }
 
             return new UserProfileResponse(
@@ -282,6 +283,7 @@ public class UsersController {
                     user.getRole(),
                     user.getFullName(),
                     user.getPhoneNumber(),
+                    reservation,
                     residence
             );
         });

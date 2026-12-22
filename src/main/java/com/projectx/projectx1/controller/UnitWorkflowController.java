@@ -19,6 +19,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -34,8 +36,12 @@ public class UnitWorkflowController {
     private static final Set<String> LIVE_HOLD_STATES = Set.of("ACTIVE", "AWAITING_PAYMENT", "PAYMENT_CHECK");
 
     private final UnitRepository unitRepo;
+
     private final UnitHoldRepository holdRepo;
+
+
     private final ListingVersionRepository listingRepo;
+
     private final AuthorityService authority;
     private final AuditService auditService;
 

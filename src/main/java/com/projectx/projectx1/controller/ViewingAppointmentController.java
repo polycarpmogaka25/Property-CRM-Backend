@@ -1,7 +1,5 @@
 package com.projectx.projectx1.controller;
 
-import module java.base;
-import com.projectx.projectx1.audit.AuditService;
 import com.projectx.projectx1.config.DeadlinePolicy;
 import com.projectx.projectx1.dto.UnitStatus;
 import com.projectx.projectx1.dto.ViewingStatus;
@@ -15,7 +13,8 @@ import com.projectx.projectx1.dto.repo.ViewingAppointmentRepository;
 import com.projectx.projectx1.dto.request.CreateViewingRequest;
 import com.projectx.projectx1.dto.request.UpdateViewingStatusRequest;
 import com.projectx.projectx1.dto.response.ViewingAppointmentResponse;
-import com.projectx.projectx1.security.AuthorityService;
+import com.projectx.projectx1.service.AuditService;
+import com.projectx.projectx1.service.AuthorityService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -28,6 +27,14 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/viewings")

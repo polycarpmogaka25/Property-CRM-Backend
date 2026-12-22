@@ -8,7 +8,6 @@ import jakarta.persistence.Table;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
-@Entity
 @Table(name = "admins")
 @DiscriminatorValue("ADMIN")
 @Getter
