@@ -1,9 +1,37 @@
 package com.projectx.projectx1.controller;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
+import com.projectx.projectx1.config.DeadlinePolicy;
+import com.projectx.projectx1.dto.UnitStatus;
+import com.projectx.projectx1.dto.entity.entity.MaintenanceTicket;
+import com.projectx.projectx1.dto.entity.entity.WorkOrder;
+import com.projectx.projectx1.dto.repo.MaintenanceTicketRepository;
+import com.projectx.projectx1.dto.repo.RepairQuoteRepository;
+import com.projectx.projectx1.dto.repo.UnitRepository;
+import com.projectx.projectx1.dto.repo.WorkOrderRepository;
+import com.projectx.projectx1.dto.entity.entity.RepairQuote;
+import com.projectx.projectx1.service.AuthorityService;
+import com.projectx.projectx1.service.AuditService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/maintenance")

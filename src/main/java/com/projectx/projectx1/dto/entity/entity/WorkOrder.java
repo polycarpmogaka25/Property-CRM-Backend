@@ -1,13 +1,20 @@
 package com.projectx.projectx1.dto.entity.entity;
 
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.time.Instant;
+import java.util.UUID;
 
 @Entity @Table(name = "work_orders")
 @Getter
 @Setter
 @Builder @NoArgsConstructor @AllArgsConstructor
-class WorkOrder {
+public class WorkOrder {
     @Id @GeneratedValue(strategy = GenerationType.UUID) private UUID id;
     @Column(nullable = false) private UUID ticketId;
     @Column(nullable = false) private UUID technicianId;

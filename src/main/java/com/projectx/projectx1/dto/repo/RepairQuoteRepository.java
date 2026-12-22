@@ -1,3 +1,8 @@
 package com.projectx.projectx1.dto.repo;
 
-interface RepairQuoteRepository extends JpaRepository<RepairQuote, UUID> {}
+import com.projectx.projectx1.dto.entity.entity.RepairQuote;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.UUID;
+
+public interface RepairQuoteRepository extends JpaRepository<RepairQuote, UUID> {}

@@ -3,11 +3,13 @@ package com.projectx.projectx1.dto.entity.entity;
 import com.projectx.projectx1.dto.UserRole;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "staff_assignments", indexes = @Index(name = "idx_staff_prop", columnList = "userId, propertyId"))

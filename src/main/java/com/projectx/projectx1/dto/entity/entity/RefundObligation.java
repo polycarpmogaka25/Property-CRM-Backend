@@ -5,11 +5,14 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import jakarta.persistence.*;
+import java.util.UUID;
 
 @Entity
 @Table(name = "refund_obligations")
@@ -17,7 +20,7 @@ import java.time.Instant;
 @Setter
 @Builder @NoArgsConstructor
 @AllArgsConstructor
-class RefundObligation {
+public class RefundObligation {
     @Id @GeneratedValue(strategy = GenerationType.UUID) private UUID id;
     @Version private Long version;
     @Column(nullable = false) private UUID settlementId;

@@ -2,9 +2,12 @@ package com.projectx.projectx1.service;
 
 import com.projectx.projectx1.dto.UserRole;
 import com.projectx.projectx1.dto.entity.entity.StaffAssignment;
+import com.projectx.projectx1.dto.entity.entity.Property;
 import com.projectx.projectx1.dto.repo.StaffAssignmentRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.time.Instant;
 import java.util.Objects;

@@ -4,12 +4,17 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
+import jakarta.persistence.Table;
+import jakarta.persistence.Id;
+import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "maintenance_tickets")
@@ -17,7 +22,7 @@ import java.time.Instant;
 @Setter
 @Builder @NoArgsConstructor
 @AllArgsConstructor
-class MaintenanceTicket {
+public class MaintenanceTicket {
     @Id @GeneratedValue(strategy = GenerationType.UUID) private UUID id;
     @Version private Long version;
     @Column(nullable = false) private UUID unitId;

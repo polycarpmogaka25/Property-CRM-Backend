@@ -1,11 +1,20 @@
 package com.projectx.projectx1.dto.entity.entity;
 
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
 
 @Entity @Table(name = "vacation_notices")
 @Getter @Setter
 @Builder @NoArgsConstructor @AllArgsConstructor
-class VacationNotice {
+public class VacationNotice {
     @Id @GeneratedValue(strategy = GenerationType.UUID) private UUID id;
     @Version private Long version; // Prevents concurrent withdrawal vs completion race (QA12)
     @Column(nullable = false) private UUID unitId;

@@ -4,10 +4,15 @@ import com.projectx.projectx1.dto.UnitStatus;
 import com.projectx.projectx1.dto.ViewingStatus;
 import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.dto.repo.ViewingAppointmentRepository;
+import com.projectx.projectx1.dto.repo.UnitHoldRepository;
+import com.projectx.projectx1.dto.repo.PaymentAttemptRepository;
+import com.projectx.projectx1.dto.repo.ReconciliationCaseRepository;
+import com.projectx.projectx1.service.AuditService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;

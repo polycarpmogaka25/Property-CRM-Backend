@@ -1,5 +1,10 @@
 package com.projectx.projectx1.dto.entity.entity;
 
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.Instant;
+import java.util.UUID;
 @Entity
 @Table(name = "unit_holds")
 @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor

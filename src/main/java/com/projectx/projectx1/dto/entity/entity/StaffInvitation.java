@@ -3,11 +3,13 @@ package com.projectx.projectx1.dto.entity.entity;
 import com.projectx.projectx1.dto.UserRole;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "staff_invitations")
@@ -15,7 +17,7 @@ import java.time.Instant;
 @Setter
 @Builder @NoArgsConstructor
 @AllArgsConstructor
-class StaffInvitation {
+public class StaffInvitation {
     @Id @GeneratedValue(strategy = GenerationType.UUID) private UUID id;
     @Column(nullable = false) private String email;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private UserRole role;

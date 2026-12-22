@@ -1,5 +1,10 @@
 package com.projectx.projectx1.dto.repo;
 
-interface PayoutAttemptRepository extends JpaRepository<PayoutAttempt, UUID> {
+import com.projectx.projectx1.dto.entity.entity.PayoutAttempt;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.UUID;
+
+public interface PayoutAttemptRepository extends JpaRepository<PayoutAttempt, UUID> {
     boolean existsByExecutionReference(String ref);
 }
