@@ -136,7 +136,39 @@ public class StaffInvitationController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Invitation has expired. Request a new one."));
         }
 
-        User user = userRepo.findByEmailIgnoreCase(invite.getEmail()).orElseGet(() -> {
+        var property = propertyRepo.findById(invite.getPropertyId()).orElse(null);
+        if (property == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Property not found."));
+        }
+
+        var existingUser = userRepo.findByEmailIgnoreCase(invite.getEmail());
+        if (existingUser.isPresent() && existingUser.get().getRole() != invite.getRole()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Invitation role does not match the existing account."));
+        }
+        if (existingUser.orElse(null) instanceof Agent agent
+                && agent.getLandlord() != null
+                && !agent.getLandlord().getId().equals(property.getLandlord().getId())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Agent is already linked to a different landlord."));
+        }
+        if (existingUser.orElse(null) instanceof Caretaker caretaker
+                && caretaker.getEmployer() != null
+                && !caretaker.getEmployer().getId().equals(property.getLandlord().getId())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Caretaker is already linked to a different landlord."));
+        }
+        if (existingUser.isPresent()
+                && assignmentRepo.findFirstByUserIdAndPropertyIdAndActiveTrue(existingUser.get().getId(), property.getId()).isPresent()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "User already has an active assignment to this property."));
+        }
+        if (invite.getRole() == UserRole.AGENT && property.getAgent() != null
+                && existingUser.map(user -> !property.getAgent().getId().equals(user.getId())).orElse(true)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Property already has an assigned agent."));
+        }
+        if (invite.getRole() == UserRole.CARETAKER && property.getCaretaker() != null
+                && existingUser.map(user -> !property.getCaretaker().getId().equals(user.getId())).orElse(true)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Property already has an assigned caretaker."));
+        }
+
+        User user = existingUser.orElseGet(() -> {
             String enc = passwordEncoder.encode(req.password());
             User created = switch (invite.getRole()) {
                 case ADMIN -> Admin.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).provider(AuthProvider.LOCAL).enabled(true).superAdmin(false).department("Property Staff").build();
@@ -148,6 +180,19 @@ public class StaffInvitationController {
             created.setInvitedById(invite.getInvitedBy());
             return userRepo.save(created);
         });
+
+        if (user instanceof Agent agent) {
+            agent.setLandlord(property.getLandlord());
+            property.setAgent(agent);
+            userRepo.save(agent);
+            propertyRepo.save(property);
+        } else if (user instanceof Caretaker caretaker) {
+            caretaker.setEmployer(property.getLandlord());
+            caretaker.setAssignedPropertyCode(property.getPropertyCode());
+            property.setCaretaker(caretaker);
+            userRepo.save(caretaker);
+            propertyRepo.save(property);
+        }
 
         assignmentRepo.save(StaffAssignment.builder()
                 .userId(user.getId())

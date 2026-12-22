@@ -9,14 +9,18 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import com.projectx.projectx1.config.JwtService;
 import com.projectx.projectx1.dto.AuthProvider;
+import com.projectx.projectx1.dto.UnitType;
 import com.projectx.projectx1.dto.UserRole;
 import com.projectx.projectx1.dto.entity.Admin;
+import com.projectx.projectx1.dto.entity.Agent;
+import com.projectx.projectx1.dto.entity.Caretaker;
 import com.projectx.projectx1.dto.entity.Landlord;
 import com.projectx.projectx1.dto.entity.Property;
 import com.projectx.projectx1.dto.entity.Tenant;
 import com.projectx.projectx1.dto.repo.AuditEventRepository;
 import com.projectx.projectx1.dto.repo.PropertyRepository;
 import com.projectx.projectx1.dto.repo.StaffAssignmentRepository;
+import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.dto.repo.UserRepository;
 
 import java.time.Instant;
@@ -40,6 +44,7 @@ class ProjectX1ApplicationTests {
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired PropertyRepository properties;
     @Autowired StaffAssignmentRepository assignments;
+    @Autowired UnitRepository units;
     @Autowired AuditEventRepository auditEvents;
     @Value("${app.seed.admin.email:admin@projectx.test}") String adminEmail;
     @Value("${app.seed.admin.password}") String adminPassword;
@@ -218,6 +223,154 @@ class ProjectX1ApplicationTests {
     }
 
     @Test
+    void propertyCreationPersistsLandlordAndInitialUnitsTogether() throws Exception {
+        String adminLogin = mvc.perform(post("/api/users/login")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"%s","password":"%s"}
+                                """.formatted(adminEmail, adminPassword)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String adminToken = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(adminLogin).get("token").asText();
+
+        String ownerPassword = "LandlordP@ss123!";
+        String ownerEmail = "property-owner-" + UUID.randomUUID() + "@projectx.test";
+        Landlord landlord = users.save(Landlord.builder()
+                .email(ownerEmail)
+                .passwordHash(passwordEncoder.encode(ownerPassword))
+                .fullName("Property Owner")
+                .phoneNumber("+254700000030")
+                .provider(AuthProvider.LOCAL)
+                .enabled(true)
+                .build());
+        String code = "PH-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String propertyBody = """
+                {
+                  "propertyCode":"%s",
+                  "name":"Kilimani Heights",
+                  "location":"Nairobi",
+                  "landlordId":"%s",
+                  "units":[
+                    {"unitNumber":"KH-A102","unitType":"ONE_BEDROOM","rentMinor":3000000,"depositMinor":3000000,"currency":"KES"},
+                    {"unitNumber":"KH-A103","unitType":"ONE_BEDROOM","rentMinor":2500000,"depositMinor":2500000,"currency":"KES","readyForListing":true}
+                  ]
+                }
+                """.formatted(code, landlord.getId());
+
+        var creation = mvc.perform(post("/api/properties")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType("application/json")
+                        .content(propertyBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.landlordId").value(landlord.getId().toString()))
+                .andExpect(jsonPath("$.units.length()").value(2))
+                .andExpect(jsonPath("$.units[0].unitNumber").value("KH-A102"))
+                .andExpect(jsonPath("$.units[0].rentMinor").value(3000000))
+                .andExpect(jsonPath("$.units[0].readyForListing").value(false))
+                .andReturn();
+
+        var objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var createdJson = objectMapper.readTree(creation.getResponse().getContentAsString());
+        UUID propertyId = UUID.fromString(createdJson.get("id").asText());
+        UUID firstUnitId = UUID.fromString(createdJson.get("units").get(0).get("id").asText());
+        Property property = properties.findById(propertyId).orElseThrow();
+        assertTrue(property.getLandlord().getId().equals(landlord.getId()));
+        assertTrue(units.findAllByPropertyIdOrderByUnitNumberAsc(propertyId).size() == 2);
+        assertTrue(units.findById(firstUnitId).orElseThrow().getUnitType() == UnitType.ONE_BEDROOM);
+        assertTrue(auditEvents.findByRecordTypeAndRecordIdOrderByOccurredAtUtcDesc("PROPERTY", propertyId)
+                .stream().anyMatch(event -> event.getPriorState().equals("NEW")
+                        && event.getNewState().equals("CREATED")
+                        && event.getActorRole() == UserRole.ADMIN
+                        && event.getPropertyId().equals(propertyId)));
+
+        mvc.perform(get("/api/properties/" + propertyId + "/units")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        mvc.perform(post("/api/properties/" + propertyId + "/units")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType("application/json")
+                        .content("""
+                                {"unitNumber":"KH-A102","unitType":"ONE_BEDROOM","rentMinor":3000000,"depositMinor":3000000}
+                                """))
+                .andExpect(status().isConflict());
+        assertTrue(units.findAllByPropertyIdOrderByUnitNumberAsc(propertyId).size() == 2);
+
+        String duplicatePropertyCode = "DUP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        mvc.perform(post("/api/properties")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType("application/json")
+                        .content(propertyBody.replace(code, duplicatePropertyCode)
+                                .replace("KH-A103", "KH-A102")))
+                .andExpect(status().isConflict());
+        assertTrue(properties.findByPropertyCodeIgnoreCase(code).isPresent());
+        assertTrue(properties.findByPropertyCodeIgnoreCase(duplicatePropertyCode).isEmpty());
+
+        String landlordLogin = mvc.perform(post("/api/users/login")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"%s","password":"%s"}
+                                """.formatted(ownerEmail, ownerPassword)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String landlordToken = objectMapper.readTree(landlordLogin).get("token").asText();
+        String landlordPropertyCode = "OWN-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String landlordPropertyBody = propertyBody
+                .replace("\"landlordId\":\"" + landlord.getId() + "\",\n", "")
+                .replace(code, landlordPropertyCode)
+                .replace("KH-A102", "OWN-001")
+                .replace("KH-A103", "OWN-002");
+        mvc.perform(post("/api/properties")
+                        .header("Authorization", "Bearer " + landlordToken)
+                        .contentType("application/json")
+                        .content(landlordPropertyBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.landlordId").value(landlord.getId().toString()));
+
+        Landlord otherLandlord = users.save(Landlord.builder()
+                .email("other-owner-" + UUID.randomUUID() + "@projectx.test")
+                .passwordHash(passwordEncoder.encode(ownerPassword))
+                .fullName("Other Owner")
+                .phoneNumber("+254700000032")
+                .provider(AuthProvider.LOCAL)
+                .enabled(true)
+                .build());
+        mvc.perform(post("/api/properties")
+                        .header("Authorization", "Bearer " + landlordToken)
+                        .contentType("application/json")
+                        .content(propertyBody.replace("\"landlordId\":\"" + landlord.getId() + "\"",
+                                "\"landlordId\":\"" + otherLandlord.getId() + "\"")))
+                .andExpect(status().isForbidden());
+
+        String tenantEmail = "property-access-" + UUID.randomUUID() + "@projectx.test";
+        mvc.perform(post("/api/users/register")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"%s","password":"StrongP@ss1234!","fullName":"Property Access Tenant","phoneNumber":"+254700000031","role":"TENANT","unitNumber":"TEST-UNIT"}
+                                """.formatted(tenantEmail)))
+                .andExpect(status().isCreated());
+        String tenantLogin = mvc.perform(post("/api/users/login")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"%s","password":"StrongP@ss1234!"}
+                                """.formatted(tenantEmail)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String tenantToken = objectMapper.readTree(tenantLogin).get("token").asText();
+        mvc.perform(get("/api/properties/" + propertyId + "/units")
+                        .header("Authorization", "Bearer " + tenantToken))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/properties")
+                        .header("Authorization", "Bearer " + tenantToken)
+                        .contentType("application/json")
+                        .content(propertyBody))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void seededAdminInvitesAndAcceptsAllStaffRoles() throws Exception {
         mvc.perform(post("/api/users/login")
                         .contentType("application/json")
@@ -288,6 +441,14 @@ class ProjectX1ApplicationTests {
             var user = users.findById(userId).orElseThrow();
             assertTrue(user.getRole().name().equals(role));
             assertTrue(assignments.findFirstByUserIdAndPropertyIdAndActiveTrue(userId, property.getId()).isPresent());
+            Property assignedProperty = properties.findById(property.getId()).orElseThrow();
+            if (user instanceof Agent agent) {
+                assertTrue(assignedProperty.getAgent().getId().equals(userId));
+                assertTrue(agent.getLandlord().getId().equals(landlord.getId()));
+            } else if (user instanceof Caretaker caretaker) {
+                assertTrue(assignedProperty.getCaretaker().getId().equals(userId));
+                assertTrue(caretaker.getEmployer().getId().equals(landlord.getId()));
+            }
 
             mvc.perform(post("/api/users/login")
                             .contentType("application/json")
