@@ -1,200 +1,157 @@
 package com.projectx.projectx1.controller;
 
+import module java.base;
+import com.projectx.projectx1.config.DeadlinePolicy;
 import com.projectx.projectx1.dto.UnitStatus;
-import com.projectx.projectx1.dto.VacationNoticeStatus;
-import com.projectx.projectx1.dto.entity.Tenant;
 import com.projectx.projectx1.dto.entity.VacationNotice;
+import com.projectx.projectx1.dto.entity.entity.DepositSettlement;
+import com.projectx.projectx1.dto.repo.DepositSettlementRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;
-import com.projectx.projectx1.dto.repo.UserRepository;
 import com.projectx.projectx1.dto.repo.VacationNoticeRepository;
-import com.projectx.projectx1.dto.request.CreateVacationNoticeRequest;
-import com.projectx.projectx1.dto.request.UpdateVacationNoticeRequest;
-import com.projectx.projectx1.dto.request.VacationNoticeResponse;
+import com.projectx.projectx1.service.AuditService;
+import com.projectx.projectx1.service.AuthorityService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/vacation-notices")
 @RequiredArgsConstructor
-@Tag(name = "Vacation Notices", description = "Submit and process tenant move-out notices and deposit refunds")
+@Tag(name = "Departure & Clearance", description = "T12, C07, C08, AD10")
 public class VacationNoticeController {
 
-    private static final long STANDARD_NOTICE_DAYS = 30L;
+    private static final Set<String> ACTIVE = Set.of("SUBMITTED", "ACKNOWLEDGED", "INSPECTION_SCHEDULED");
 
-    private final VacationNoticeRepository noticeRepository;
-    private final UnitRepository unitRepository;
-    private final UserRepository userRepository;
+    private final VacationNoticeRepository notices;
+    private final DepositSettlementRepository settlements;
+    private final UnitRepository units;
+    private final AuthorityService authority;
+    private final AuditService audit;
 
-    @Operation(
-            summary = "Submit a vacation notice",
-            description = "Allows an authenticated TENANT to submit a move-out notice. Automatically flags short notice (< 30 days)."
-    )
+    public record SubmitNoticeRequest(@NotNull UUID unitId, @NotNull LocalDate intendedMoveOutDate, @NotBlank String reason, String forwardingContact) {}
+    public record UpdateNoticeRequest(@NotBlank String status, String notes) {}
+    public record ClearanceRequest(boolean ready, UUID blockingWorkOrderId, String notes) {}
+
+    @Operation(summary = "Submit move-out notice (flags < 30 days as shortNotice, QA11)")
     @PreAuthorize("hasRole('TENANT')")
+    @Transactional
     @PostMapping
-    public ResponseEntity<?> submitNotice(
-            @Valid @RequestBody CreateVacationNoticeRequest request,
-            @AuthenticationPrincipal Jwt jwt) {
-
-        if (request.intendedMoveOutDate().isBefore(LocalDate.now())) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Intended move-out date cannot be in the past."));
+    public ResponseEntity<?> submit(@Valid @RequestBody SubmitNoticeRequest req, @AuthenticationPrincipal Jwt jwt) {
+        UUID tenantId = authority.userId(jwt);
+        if (req.intendedMoveOutDate().isBefore(LocalDate.now(DeadlinePolicy.NAIROBI))) {
+            return ResponseEntity.badRequest().body(Map.of("error", "intendedMoveOutDate cannot be in the past."));
+        }
+        var unit = units.findById(req.unitId()).orElse(null);
+        if (unit == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
+        if (unit.getStatus() != UnitStatus.OCCUPIED || !Objects.equals(unit.getReservedByTenantId(), tenantId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Notice requires your own OCCUPIED unit."));
+        }
+        if (notices.existsByTenantIdAndUnitIdAndStatusIn(tenantId, unit.getId(), ACTIVE)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "An active vacation notice already exists."));
         }
 
-        var tenantId = UUID.fromString(jwt.getSubject());
-        var unit = unitRepository.findById(request.unitId()).orElse(null);
+        var saved = notices.save(VacationNotice.builder()
+                .unitId(unit.getId()).propertyId(unit.getProperty().getId()).tenantId(tenantId)
+                .intendedMoveOutDate(req.intendedMoveOutDate())
+                .shortNotice(DeadlinePolicy.isShortNotice(req.intendedMoveOutDate()))
+                .reason(req.reason().trim()).forwardingContact(req.forwardingContact())
+                .status("SUBMITTED").createdAt(Instant.now()).build());
 
-        if (unit == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(Map.of("error", "Unit not found."));
-        }
-        if (unit.getStatus() != UnitStatus.OCCUPIED) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Vacation notices can only be submitted for OCCUPIED units."));
-        }
-        if (unit.getReservedByTenant() == null || !unit.getReservedByTenant().getId().equals(tenantId)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "You can only submit a vacation notice for your own unit."));
-        }
-
-        boolean hasActiveNotice = noticeRepository.existsByUnitIdAndStatusIn(
-                unit.getId(),
-                List.of(VacationNoticeStatus.SUBMITTED,
-                        VacationNoticeStatus.ACKNOWLEDGED,
-                        VacationNoticeStatus.INSPECTION_PENDING)
-        );
-        if (hasActiveNotice) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "An active vacation notice already exists for this unit."));
-        }
-
-        var tenant = (Tenant) userRepository.findById(tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Tenant account not found."));
-
-        boolean isShortNotice = ChronoUnit.DAYS.between(LocalDate.now(), request.intendedMoveOutDate())
-                < STANDARD_NOTICE_DAYS;
-
-        var notice = VacationNotice.builder()
-                .unit(unit)
-                .tenant(tenant)
-                .intendedMoveOutDate(request.intendedMoveOutDate())
-                .shortNotice(isShortNotice)
-                .reason(request.reason())
-                .status(VacationNoticeStatus.SUBMITTED)
-                .build();
-
-        var saved = noticeRepository.save(notice);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(VacationNoticeResponse.from(saved));
+        audit.record("VACATION_NOTICE", saved.getId(), "NEW", "SUBMITTED", tenantId, authority.role(jwt), saved.getPropertyId(), "shortNotice=" + saved.isShortNotice(), saved.getVersion());
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
-    @Operation(
-            summary = "List visible vacation notices",
-            description = "Returns vacation notices scoped to the authenticated user (Tenant, Caretaker, Agent, or Landlord)."
-    )
     @GetMapping
-    public ResponseEntity<List<VacationNoticeResponse>> listNotices(
-            @AuthenticationPrincipal Jwt jwt,
-            Authentication auth) {
-
-        var userId = UUID.fromString(jwt.getSubject());
-
-        List<VacationNotice> results = isAdmin(auth)
-                ? noticeRepository.findAll(Sort.by(Sort.Direction.ASC, "intendedMoveOutDate"))
-                : noticeRepository.findAllVisibleToUser(userId);
-
-        return ResponseEntity.ok(results.stream().map(VacationNoticeResponse::from).toList());
+    @Transactional(readOnly = true)
+    public List<VacationNotice> list(@AuthenticationPrincipal Jwt jwt) {
+        return notices.findByTenantIdOrderByCreatedAtDesc(authority.userId(jwt));
     }
 
-    @Operation(
-            summary = "Update vacation notice status",
-            description = "Tenants may only WITHDRAW. Caretakers/Landlords can acknowledge, inspect, and mark COMPLETED (which releases the unit)."
-    )
+    @Operation(summary = "Withdraw (tenant) or complete (authorized management) — atomic via @Version (QA12)")
     @Transactional
     @PatchMapping("/{id}")
-    public ResponseEntity<?> updateNotice(
-            @PathVariable UUID id,
-            @Valid @RequestBody UpdateVacationNoticeRequest request,
-            @AuthenticationPrincipal Jwt jwt,
-            Authentication auth) {
-
-        var userId = UUID.fromString(jwt.getSubject());
-        var notice = noticeRepository.findById(id).orElse(null);
-
-        if (notice == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(Map.of("error", "Vacation notice not found."));
+    public ResponseEntity<?> update(@PathVariable UUID id, @Valid @RequestBody UpdateNoticeRequest req, @AuthenticationPrincipal Jwt jwt) {
+        UUID actorId = authority.userId(jwt);
+        var n = notices.findById(id).orElse(null);
+        if (n == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Notice not found."));
+        if ("COMPLETED".equals(n.getStatus()) || "WITHDRAWN".equals(n.getStatus())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Notice is already terminal (" + n.getStatus() + ")."));
         }
 
-        if (notice.getStatus() == VacationNoticeStatus.COMPLETED
-                || notice.getStatus() == VacationNoticeStatus.WITHDRAWN) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Cannot update a " + notice.getStatus() + " vacation notice."));
+        String target = req.status().trim().toUpperCase(Locale.ROOT);
+        if ("WITHDRAWN".equals(target)) {
+            if (!n.getTenantId().equals(actorId)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Only the tenant may withdraw an active notice."));
+            }
+            n.setStatus("WITHDRAWN");
+            notices.save(n);
+            audit.record("VACATION_NOTICE", n.getId(), "ACTIVE", "WITHDRAWN", actorId, authority.role(jwt), n.getPropertyId(), req.notes(), n.getVersion());
+            return ResponseEntity.ok(n);
         }
 
-        var unit = notice.getUnit();
-        var property = unit.getProperty();
-
-        boolean admin = isAdmin(auth);
-        boolean isTenantOwner = notice.getTenant().getId().equals(userId);
-        boolean isStaffOrLandlord = (property.getCaretaker() != null && property.getCaretaker().getId().equals(userId))
-                || (property.getLandlord() != null && property.getLandlord().getId().equals(userId));
-
-        if (!admin && !isTenantOwner && !isStaffOrLandlord) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "You are not authorized to update this vacation notice."));
+        var unit = units.findByIdForUpdate(n.getUnitId()).orElseThrow();
+        if (!authority.canCompleteDeparture(actorId, authority.role(jwt), unit.getProperty())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Departure completion permission required."));
         }
 
-        if (isTenantOwner && !isStaffOrLandlord && !admin
-                && request.status() != VacationNoticeStatus.WITHDRAWN) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "Tenants can only withdraw a vacation notice."));
-        }
+        if ("COMPLETED".equals(target)) {
+            String prior = n.getStatus();
+            n.setStatus("COMPLETED");
+            notices.save(n);
 
-        notice.setStatus(request.status());
-        if (request.inspectionNotes() != null && !request.inspectionNotes().isBlank()) {
-            notice.setInspectionNotes(request.inspectionNotes());
-        }
-        if (request.depositRefundStatus() != null) {
-            notice.setDepositRefundStatus(request.depositRefundStatus());
-        }
-        if (request.depositRefundAmount() != null) {
-            notice.setDepositRefundAmount(request.depositRefundAmount());
-        }
-
-        // Release unit once move-out inspection is COMPLETED
-        if (request.status() == VacationNoticeStatus.COMPLETED) {
-            UnitStatus nextStatus = request.postMoveOutUnitStatus() != null
-                    ? request.postMoveOutUnitStatus()
-                    : UnitStatus.AVAILABLE;
-            unit.setStatus(nextStatus);
-            unit.setReservedByTenant(null);
+            // End occupancy; default to AVAILABLE only if unit is cleared/ready
+            unit.setReservedByTenantId(null);
             unit.setReservedUntil(null);
-            unitRepository.save(unit);
+            unit.setMoveInChargesCleared(false);
+            unit.setActiveLeaseRef(null);
+            if (unit.isReadyForListing()) {
+                unit.setStatus(UnitStatus.AVAILABLE);
+            }
+            units.save(unit);
+
+            // Open exactly one settlement record (unique noticeId)
+            var settlement = settlements.save(DepositSettlement.builder()
+                    .noticeId(n.getId()).tenantId(n.getTenantId()).unitId(unit.getId()).propertyId(n.getPropertyId())
+                    .depositHeldMinor(unit.getDepositMinor()).approvedDeductionsMinor(0)
+                    .disputedAmountMinor(0).reservedForPayoutMinor(0).refundedPaidMinor(0)
+                    .status("CALCULATING").createdAt(Instant.now()).build());
+
+            audit.record("VACATION_NOTICE", n.getId(), prior, "COMPLETED", actorId, authority.role(jwt), n.getPropertyId(), req.notes(), n.getVersion());
+            return ResponseEntity.ok(Map.of("notice", n, "settlementId", settlement.getId()));
         }
 
-        var updated = noticeRepository.save(notice);
-        return ResponseEntity.ok(VacationNoticeResponse.from(updated));
+        n.setStatus(target);
+        notices.save(n);
+        return ResponseEntity.ok(n);
     }
 
-    private boolean isAdmin(Authentication auth) {
-        return auth != null && auth.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    @Operation(summary = "Caretaker clears a vacant unit or blocks relisting pending repairs (C08)")
+    @PreAuthorize("hasAnyRole('CARETAKER', 'ADMIN', 'LANDLORD')")
+    @Transactional
+    @PostMapping("/units/{unitId}/clearance")
+    public ResponseEntity<?> clearVacantUnit(@PathVariable UUID unitId, @RequestBody ClearanceRequest req, @AuthenticationPrincipal Jwt jwt) {
+        var unit = units.findByIdForUpdate(unitId).orElse(null);
+        if (unit == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
+        if (unit.getStatus() == UnitStatus.OCCUPIED) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Cannot clear an OCCUPIED unit."));
+        }
+        unit.setReadyForListing(req.ready());
+        if (req.ready() && unit.getStatus() != UnitStatus.RESERVED) {
+            unit.setStatus(UnitStatus.AVAILABLE);
+        }
+        units.save(unit);
+        audit.record("UNIT_CLEARANCE", unit.getId(), "VACANT", req.ready() ? "READY" : "REPAIRS_REQUIRED", authority.userId(jwt), authority.role(jwt), unit.getProperty().getId(), req.notes(), unit.getVersion());
+        return ResponseEntity.ok(Map.of("unitId", unit.getId(), "readyForListing", unit.isReadyForListing(), "status", unit.getStatus()));
     }
 }

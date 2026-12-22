@@ -50,4 +50,6 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
           AND u.reservedUntil < :now
     """)
     int releaseExpiredReservations(@Param("now") Instant now);
+
+    Optional<Unit> findFirstByReservedByTenantIdOrderByUpdatedAtDesc(UUID tenantId);
 }

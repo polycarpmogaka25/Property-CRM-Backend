@@ -10,7 +10,10 @@ import com.projectx.projectx1.AuthContext;
 import com.projectx.projectx1.config.JwtService;
 import com.projectx.projectx1.dto.*;
 import com.projectx.projectx1.dto.entity.*;
+import com.projectx.projectx1.dto.repo.PaymentRepository;
+import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.dto.repo.UserRepository;
+import com.projectx.projectx1.dto.response.UserProfileResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -18,6 +21,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,20 +33,19 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/users")
+@RequiredArgsConstructor
 public class UsersController {
 
     private final JwtService jwtService;
 
     private final UserRepository userRepository;
 
+    private final UnitRepository unitRepository;
+
+    private final PaymentRepository paymentRepository;
+
     protected final PasswordEncoder passwordEncoder;
 
-
-    public UsersController(JwtService jwtService, UserRepository userRepository, PasswordEncoder passwordEncoder) {
-        this.jwtService = jwtService;
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
-    }
     @SecurityRequirements
     @Operation(summary = "Google Sign-In / Registration", description = "Verifies a Google ID token. Logs in existing users or registers new users automatically, returning a JWT.")
     @ApiResponses({
@@ -51,16 +54,11 @@ public class UsersController {
             @ApiResponse(responseCode = "403", description = "Cannot register as ADMIN or account is disabled")
     })
     @PostMapping("/google")
-    public ResponseEntity<?> googleAuth(
-            @Valid @RequestBody GoogleAuthRequest request,
-            @Value("${google.oauth.client-id}") String googleClientId) {
+    public ResponseEntity<?> googleAuth(@Valid @RequestBody GoogleAuthRequest request, @Value("${google.oauth.client-id}") String googleClientId) {
 
         GoogleIdToken.Payload payload;
         try {
-            var verifier = new GoogleIdTokenVerifier.Builder(
-                    new NetHttpTransport(),
-                    GsonFactory.getDefaultInstance()
-            )
+            var verifier = new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), GsonFactory.getDefaultInstance())
                     .setAudience(List.of(googleClientId))
                     .build();
 
@@ -175,6 +173,7 @@ public class UsersController {
         return ResponseEntity.ok(authResponse);
     }
 
+    @SecurityRequirements
     @Operation(summary = "Register a user", description = "Publicly registers a user. Blocks ADMIN self-registration.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "User registered", content = @Content(schema = @Schema(implementation = RegisterResponse.class))),
@@ -233,11 +232,59 @@ public class UsersController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<CurrentUser> getProfile(@AuthenticationPrincipal Jwt jwt) {
-        var user = extractCurrentUser(jwt);
+    public ResponseEntity<UserProfileResponse> getProfile(@AuthenticationPrincipal Jwt jwt) {
+        var currentUser = extractCurrentUser(jwt);
 
-        // Bind immutable context for downstream service calls using Java 25 ScopedValue
-        var result = ScopedValue.where(AuthContext.CURRENT_USER, user).call(AuthContext.CURRENT_USER::get);
+        var result = ScopedValue.where(AuthContext.CURRENT_USER, currentUser).call(() -> {
+            var user = userRepository.findById(currentUser.id())
+                    .orElseThrow(() -> new IllegalArgumentException("User not found."));
+
+            UserProfileResponse.TenantResidenceInfo residence = null;
+
+            if (currentUser.role() == UserRole.TENANT) {
+                residence = unitRepository.findFirstByReservedByTenantIdOrderByUpdatedAtDesc(currentUser.id())
+                        .map(unit -> {
+                            var property = unit.getProperty();
+                            var agent = property != null ? property.getAgent() : null;
+
+                            var moveInDate = paymentRepository
+                                    .findFirstByTenantIdAndUnitIdAndStatusOrderByPaidAtAsc(
+                                            currentUser.id(), unit.getId(), PaymentStatus.COMPLETED)
+                                    .map(Payment::getPaidAt)
+                                    .orElse(null);
+
+                            long yearsLived = 0L;
+                            if (moveInDate != null) {
+                                yearsLived = ChronoUnit.YEARS.between(
+                                        moveInDate.atZone(ZoneOffset.UTC).toLocalDate(),
+                                        LocalDate.now(ZoneOffset.UTC)
+                                );
+                            }
+
+                            return new UserProfileResponse.TenantResidenceInfo(
+                                    unit.getId(),
+                                    unit.getUnitNumber(),
+                                    unit.getStatus(),
+                                    property != null ? property.getId() : null,
+                                    property != null ? property.getName() : null,
+                                    agent != null ? agent.getFullName() : null,
+                                    agent != null ? agent.getPhoneNumber() : null,
+                                    moveInDate,
+                                    yearsLived
+                            );
+                        })
+                        .orElse(null);
+            }
+
+            return new UserProfileResponse(
+                    user.getId(),
+                    user.getEmail(),
+                    user.getRole(),
+                    user.getFullName(),
+                    user.getPhoneNumber(),
+                    residence
+            );
+        });
 
         return ResponseEntity.ok(result);
     }

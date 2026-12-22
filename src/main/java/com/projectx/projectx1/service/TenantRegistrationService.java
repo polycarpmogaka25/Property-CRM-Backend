@@ -1,6 +1,5 @@
 package com.projectx.projectx1.service;
 
-import com.projectx.projectx1.dto.RegisterRequest;
 import com.projectx.projectx1.dto.UserRole;
 import com.projectx.projectx1.dto.entity.Landlord;
 import com.projectx.projectx1.dto.entity.Tenant;
@@ -22,7 +21,7 @@ public class TenantRegistrationService extends UserRegistrationService {
     }
 
     @Override
-    protected User createUser(RegisterRequest request, String encodedPassword, Landlord landlord) {
+    protected User createUser(com.projectx.projectx1.domain.dto.RegisterRequest request, String encodedPassword, Landlord landlord) {
         return Tenant.builder()
                 .email(request.email())
                 .passwordHash(encodedPassword)

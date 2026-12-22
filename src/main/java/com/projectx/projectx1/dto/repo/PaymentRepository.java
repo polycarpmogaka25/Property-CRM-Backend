@@ -1,5 +1,6 @@
 package com.projectx.projectx1.dto.repo;
 
+import com.projectx.projectx1.dto.PaymentStatus;
 import com.projectx.projectx1.dto.entity.Payment;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -28,4 +29,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
         ORDER BY p.createdAt DESC
     """)
     List<Payment> findAllVisibleToUser(@Param("userId") UUID userId);
+
+    Optional<Payment> findFirstByTenantIdAndUnitIdAndStatusOrderByPaidAtAsc(
+            UUID tenantId, UUID unitId, PaymentStatus status);
 }

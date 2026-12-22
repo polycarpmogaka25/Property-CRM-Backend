@@ -1,7 +1,8 @@
 package com.projectx.projectx1.service;
 
-import com.projectx.projectx1.repository.PaymentRepository;
-import com.projectx.projectx1.repository.PropertyRepository;
+import com.projectx.projectx1.dto.entity.Landlord;
+import com.projectx.projectx1.dto.repo.PaymentRepository;
+import com.projectx.projectx1.dto.repo.PropertyRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -21,7 +22,7 @@ public class PropertyAccessService {
      * assigned Agent, or assigned Caretaker of the given property.
      */
     public boolean canAccessProperty(Authentication authentication, UUID propertyId) {
-        if (hasRole(authentication, "ROLE_ADMIN")) {
+        if (hasRole(authentication)) {
             return true;
         }
         UUID userId = extractUserId(authentication);
@@ -32,8 +33,8 @@ public class PropertyAccessService {
         return propertyRepository.findById(propertyId)
                 .map(property ->
                         isSameUser(property.getLandlord(), userId) ||
-                        isSameUser(property.getAgent(), userId) ||
-                        isSameUser(property.getCaretaker(), userId)
+                        isSameUser(property.getAgent().getLandlord(), userId) ||
+                        isSameUser(property.getCaretaker().getEmployer(), userId)
                 )
                 .orElse(false);
     }
@@ -43,7 +44,7 @@ public class PropertyAccessService {
      * (e.g., assigning/removing Agents or Caretakers, deleting the property).
      */
     public boolean isLandlordOfProperty(Authentication authentication, UUID propertyId) {
-        if (hasRole(authentication, "ROLE_ADMIN")) {
+        if (hasRole(authentication)) {
             return true;
         }
         UUID userId = extractUserId(authentication);
@@ -61,7 +62,7 @@ public class PropertyAccessService {
      * Only the Tenant who paid, the assigned Agent, the Landlord, or ADMIN can view a payment.
      */
     public boolean canViewPayment(Authentication authentication, UUID paymentId) {
-        if (hasRole(authentication, "ROLE_ADMIN")) {
+        if (hasRole(authentication)) {
             return true;
         }
         UUID userId = extractUserId(authentication);
@@ -72,8 +73,7 @@ public class PropertyAccessService {
         return paymentRepository.findById(paymentId)
                 .map(payment -> {
                     var property = payment.getUnit().getProperty();
-                    return isSameUser(payment.getTenant(), userId) ||
-                           isSameUser(property.getAgent(), userId) ||
+                    return isSameUser(property.getAgent().getLandlord(), userId) ||
                            isSameUser(property.getLandlord(), userId);
                 })
                 .orElse(false);
@@ -86,12 +86,12 @@ public class PropertyAccessService {
         return null;
     }
 
-    private boolean hasRole(Authentication auth, String role) {
+    private boolean hasRole(Authentication auth) {
         return auth != null && auth.getAuthorities().stream()
-                .anyMatch(a -> role.equals(a.getAuthority()));
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 
-    private boolean isSameUser(com.projectx.projectx1.domain.entity.User user, UUID userId) {
+    private boolean isSameUser(Landlord user, UUID userId) {
         return user != null && userId.equals(user.getId());
     }
 }
