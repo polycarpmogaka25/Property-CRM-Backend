@@ -17,7 +17,6 @@ public interface PaymentAttemptRepository extends JpaRepository<PaymentAttempt, 
     List<PaymentAttempt> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
     List<PaymentAttempt> findByStatusAndCreatedAtBefore(String status, Instant cutoff);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select p from PaymentAttempt p where p.checkoutRequestId = :cid")
+    @Query(value = "SELECT * FROM payment_attempts WHERE checkout_request_id = :cid FOR UPDATE", nativeQuery = true)
     Optional<PaymentAttempt> findByCheckoutRequestIdForUpdate(@Param("cid") String checkoutRequestId);
 }
