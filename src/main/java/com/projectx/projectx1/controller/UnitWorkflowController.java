@@ -36,12 +36,8 @@ public class UnitWorkflowController {
     private static final Set<String> LIVE_HOLD_STATES = Set.of("ACTIVE", "AWAITING_PAYMENT", "PAYMENT_CHECK");
 
     private final UnitRepository unitRepo;
-
     private final UnitHoldRepository holdRepo;
-
-
     private final ListingVersionRepository listingRepo;
-
     private final AuthorityService authority;
     private final AuditService auditService;
 

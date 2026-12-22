@@ -53,17 +53,11 @@ import java.util.*;
 public class StaffInvitationController {
 
     private final StaffInvitationRepository invitationRepo;
-
     private final StaffAssignmentRepository assignmentRepo;
-
     private final PropertyRepository propertyRepo;
-
     private final UserRepository userRepo;
-
     private final PasswordEncoder passwordEncoder;
-
     private final AuthorityService authority;
-
     private final AuditService auditService;
 
     public record InviteRequest(
