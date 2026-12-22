@@ -93,9 +93,9 @@ public class UsersController {
             }
         } else {
             UserRole assignedRole = request.role() != null ? request.role() : UserRole.TENANT;
-            if (assignedRole == UserRole.ADMIN) {
+            if (assignedRole != UserRole.TENANT) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body(Map.of("error", "Cannot self-register as ADMIN."));
+                        .body(Map.of("error", "Public Google registration is limited to TENANT accounts."));
             }
 
             user = switch (assignedRole) {
@@ -182,9 +182,9 @@ public class UsersController {
     })
     @PostMapping("/register")
     public ResponseEntity<?> register( @Valid @RequestBody com.projectx.projectx1.domain.dto.RegisterRequest request) {
-        if (request.role() == UserRole.ADMIN) {
+        if (request.role() != UserRole.TENANT) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "Cannot self-register as ADMIN."));
+                    .body(Map.of("error", "Public registration is limited to TENANT accounts. Staff require an invitation."));
         }
 
         if (userRepository.existsByEmailIgnoreCase(request.email())) {

@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/maintenance")
+@RequestMapping("/api/maintenance-requests")
 @RequiredArgsConstructor
 @Tag(name = "Maintenance Requests", description = "Submit and track unit maintenance issues")
 public class MaintenanceRequestController {

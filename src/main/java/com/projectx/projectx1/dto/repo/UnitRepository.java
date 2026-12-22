@@ -34,7 +34,8 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
     Optional<Unit> findByPropertyIdAndUnitNumberIgnoreCase(UUID propertyId, String unitNumber);
 
     // Units currently reserved by a specific tenant (Story 3 & 4)
-    List<Unit> findAllByReservedByTenantIdAndStatus(UUID tenantId, UnitStatus status);
+    @Query("SELECT u FROM Unit u WHERE u.reservedByTenant.id = :tenantId AND u.status = :status")
+    List<Unit> findAllByReservedByTenantIdAndStatus(@Param("tenantId") UUID tenantId, @Param("status") UnitStatus status);
 
     // Count summary by property & status (useful for Landlord/Agent dashboards)
     long countByPropertyIdAndStatus(UUID propertyId, UnitStatus status);
@@ -53,7 +54,8 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
     """)
     int releaseExpiredReservations(@Param("now") Instant now);
 
-    Optional<Unit> findFirstByReservedByTenantIdOrderByUpdatedAtDesc(UUID tenantId);
+    @Query("SELECT u FROM Unit u WHERE u.reservedByTenant.id = :tenantId ORDER BY u.updatedAt DESC")
+    Optional<Unit> findFirstByReservedByTenantIdOrderByUpdatedAtDesc(@Param("tenantId") UUID tenantId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM Unit u WHERE u.id = :id")

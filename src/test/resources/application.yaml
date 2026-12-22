@@ -1,0 +1,29 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:projectx;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    show-sql: false
+  quartz:
+    auto-startup: false
+
+jwt:
+  secret: test-secret-that-is-at-least-32-bytes-long
+  issuer: project-x1-test
+  expiry-minutes: 60
+
+google:
+  oauth:
+    client-id: test-client
+
+mpesa:
+  consumer-key: test
+  consumer-secret: test
+  shortcode: 174379
+  passkey: test
+  callback-url: https://example.invalid/mpesa/callback
