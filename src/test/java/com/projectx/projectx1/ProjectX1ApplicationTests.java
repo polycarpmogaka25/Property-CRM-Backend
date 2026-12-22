@@ -133,9 +133,13 @@ class ProjectX1ApplicationTests {
                 new String[]{"GET", "/api/maintenance-requests"},
                 new String[]{"GET", "/api/vacation-notices"},
                 new String[]{"POST", "/api/invitations"},
+                new String[]{"POST", "/api/units/00000000-0000-0000-0000-000000000000/reserve"},
                 new String[]{"GET", "/api/reconciliation"},
                 new String[]{"GET", "/api/admin/audit/overview"},
-                new String[]{"GET", "/api/settlements"}
+                new String[]{"GET", "/api/settlements"},
+                new String[]{"POST", "/api/maintenance/00000000-0000-0000-0000-000000000000/triage"},
+                new String[]{"POST", "/api/payments/00000000-0000-0000-0000-000000000000/verify-direct"},
+                new String[]{"POST", "/api/vacation-notices/00000000-0000-0000-0000-000000000000"}
         );
 
         calls.forEach(call -> {
