@@ -1,8 +1,45 @@
-# project-x1 | Rental management user stories
+# project-x1 | Rental Management User Stories
 
-**Product backlog · Android and Spring Boot · 43 stories · 4 roles**
+| Document type | Platform | Stories | Roles |
+|---|---|---:|---|
+| Product backlog | Android and Spring Boot | 43 | 4 |
 
-A successful tenancy starts with a visit and ends with two separate outcomes. Management gets possession of the unit back. The tenant gets a statement accounting for every shilling. The app should show which outcome is still outstanding, who owns it and when the next action is due.
+A tenancy starts with a visit and ends with two separate outcomes:
+
+- **Management** gets possession of the unit back.
+- **The tenant** gets a statement that accounts for every shilling.
+
+The app should show the outstanding outcome, the owner of the next action, and the due time.
+
+## Document navigation
+
+| Section | Purpose |
+|---|---|
+| [Scope and implementation decisions](#1-scope-and-implementation-decisions) | Existing behaviour, proposed extensions, and rollout guidance |
+| [Who can decide](#2-who-can-decide) | Action owners and evidence required for completion |
+| [Lifecycle and closure rules](#3-lifecycle-and-closure-rules) | Record states, deadlines, and unit availability |
+| [Tenant stories](#4-tenant-stories) | 13 stories from registration through deposit settlement |
+| [Agent stories](#5-agent-stories) | 8 listing, viewing, application, arrears, and commission stories |
+| [Caretaker stories](#6-caretaker-stories) | 8 viewing, handover, repair, meter, and inspection stories |
+| [Admin stories](#7-admin-stories) | 14 staff, approval, payment, dispute, refund, and audit stories |
+| [Payment and approval notes](#8-payment-and-approval-implementation-notes) | M-Pesa, monetary rules, and a worked KES example |
+| [Android screens and acceptance tests](#9-android-screens-and-acceptance-tests) | Screen queues, cross-role tests, and definition of done |
+
+### Quick story index
+
+| Role | Stories |
+|---|---|
+| Tenant | [T01](#t01--register-and-sign-in) Register · [T02](#t02--compare-available-units) Compare · [T03](#t03--book-a-viewing) Viewing · [T04](#t04--apply-for-a-unit) Apply · [T05](#t05--review-an-offer-and-sign) Offer · [T06](#t06--pay-rent-or-a-deposit) Pay · [T07](#t07--query-a-statement) Statement · [T08](#t08--accept-the-move-in-record) Move-in · [T09](#t09--report-a-fault) Fault · [T10](#t10--request-a-payment-plan) Payment plan · [T11](#t11--renew-the-lease) Renew · [T12](#t12--give-notice-and-move-out) Notice · [T13](#t13--review-my-deposit-settlement) Settlement |
+| Agent | [AG01](#ag01--submit-a-property-listing) Listing · [AG02](#ag02--handle-a-prospect-enquiry) Enquiry · [AG03](#ag03--coordinate-a-viewing) Viewing · [AG04](#ag04--screen-an-application) Screen · [AG05](#ag05--prepare-a-lease-offer) Offer · [AG06](#ag06--follow-up-arrears) Arrears · [AG07](#ag07--coordinate-departure-and-relisting) Relisting · [AG08](#ag08--claim-a-commission) Commission |
+| Caretaker | [C01](#c01--host-a-fallback-viewing) Viewing · [C02](#c02--hand-over-keys) Handover · [C03](#c03--triage-repairs) Triage · [C04](#c04--request-repair-spending) Spending · [C05](#c05--execute-a-work-order) Work order · [C06](#c06--capture-utility-readings) Readings · [C07](#c07--inspect-a-departing-unit) Inspection · [C08](#c08--clear-a-vacant-unit) Clearance |
+| Admin | [AD01](#ad01--provision-and-revoke-staff-access) Staff · [AD02](#ad02--approve-inventory-and-pricing) Inventory · [AD03](#ad03--decide-an-application-and-reservation) Application · [AD04](#ad04--issue-rent-and-utility-bills) Billing · [AD05](#ad05--verify-a-direct-payment) Direct payment · [AD06](#ad06--reconcile-m-pesa-exceptions) M-Pesa · [AD07](#ad07--review-a-concession-or-payment-plan) Concession · [AD08](#ad08--authorize-repair-costs) Repair costs · [AD09](#ad09--verify-service-completion) Verification · [AD10](#ad10--complete-a-vacation-notice) Departure · [AD11](#ad11--decide-a-dispute) Disputes · [AD12](#ad12--approve-deposit-deductions-and-refunds) Deductions · [AD13](#ad13--execute-payouts-and-reversals) Payouts · [AD14](#ad14--audit-overdue-work) Audit |
+
+### How to read each story
+
+1. **The role statement** describes the user's goal.
+2. **Acceptance criteria** are the requirements that must be implemented.
+3. **Terminal outcomes** are the allowed final results.
+4. Use the linked records and owner fields to distinguish separate decisions, financial actions, and physical actions.
 
 ## 1. Scope and implementation decisions
 
