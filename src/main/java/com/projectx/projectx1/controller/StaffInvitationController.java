@@ -227,6 +227,19 @@ public class StaffInvitationController {
         a.setRevokedBy(actorId);
         a.setRevokedAt(Instant.now());
         assignmentRepo.save(a);
+
+        var property = propertyRepo.findById(a.getPropertyId()).orElse(null);
+        if (property != null) {
+            if (a.getRole() == UserRole.AGENT && property.getAgent() != null
+                    && property.getAgent().getId().equals(a.getUserId())) {
+                property.setAgent(null);
+            }
+            if (a.getRole() == UserRole.CARETAKER && property.getCaretaker() != null
+                    && property.getCaretaker().getId().equals(a.getUserId())) {
+                property.setCaretaker(null);
+            }
+            propertyRepo.save(property);
+        }
         auditService.record("STAFF_ASSIGNMENT", a.getId(), "ACTIVE", "REVOKED", actorId, authority.role(jwt), a.getPropertyId(), body.getOrDefault("reason", "Revoked"), 0L);
 
         return ResponseEntity.ok(Map.of("status", "REVOKED", "note", "Reassign open visits, approvals, and repairs via /api/admin/audit."));

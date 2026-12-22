@@ -70,6 +70,7 @@ public class PropertyController {
             @NotBlank @Size(max = 150) String name,
             @NotBlank @Size(max = 200) String location,
             @Size(max = 10000) String description,
+            @Pattern(regexp = "^\\+[1-9]\\d{6,14}$") String emergencyPhone,
             UUID landlordId,
             @NotEmpty List<@Valid UnitRequest> units
     ) {}
@@ -82,6 +83,7 @@ public class PropertyController {
             UUID landlordId,
             UUID agentId,
             UUID caretakerId,
+            String emergencyPhone,
             List<UnitResponse> units
     ) {}
 
@@ -140,6 +142,7 @@ public class PropertyController {
                 .name(request.name().trim())
                 .location(request.location().trim())
                 .description(request.description())
+                .emergencyPhone(request.emergencyPhone())
                 .landlord(landlord)
                 .units(new ArrayList<>())
                 .build();
@@ -232,6 +235,7 @@ public class PropertyController {
                 property.getLandlord().getId(),
                 property.getAgent() == null ? null : property.getAgent().getId(),
                 property.getCaretaker() == null ? null : property.getCaretaker().getId(),
+                property.getEmergencyPhone(),
                 unitResponses);
     }
 

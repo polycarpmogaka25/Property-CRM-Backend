@@ -74,18 +74,6 @@ public record RegisterRequest(
                 }
         }
 
-        /**
-         * Cross-field validation: ensures role-specific fields are provided.
-         */
-        @AssertTrue(message = "Unit number is required when registering a TENANT")
-        public boolean isUnitNumberValidForRole() {
-                return role != UserRole.TENANT || (unitNumber != null && !unitNumber.isBlank());
-        }
-
-        @AssertTrue(message = "Assigned property code is required when registering a CARETAKER")
-        public boolean isPropertyCodeValidForRole() {
-                return role != UserRole.CARETAKER || (assignedPropertyCode != null && !assignedPropertyCode.isBlank());
-        }
 
         /**
          * Prevents accidental password leakage in application logs.

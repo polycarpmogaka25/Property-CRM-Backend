@@ -58,6 +58,6 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
     Optional<Unit> findFirstByReservedByTenantIdOrderByUpdatedAtDesc(@Param("tenantId") UUID tenantId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT u FROM Unit u WHERE u.id = :id")
+    @Query(value = "SELECT * FROM units WHERE id = :id FOR UPDATE", nativeQuery = true)
     Optional<Unit> findByIdForUpdate(@Param("id") UUID id);
 }
