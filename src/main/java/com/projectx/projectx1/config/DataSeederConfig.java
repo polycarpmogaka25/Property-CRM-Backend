@@ -16,7 +16,7 @@ public class DataSeederConfig {
     public CommandLineRunner seedDefaultAdmin(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            @Value("${app.seed.admin.email:admin@projectx.com}") String adminEmail,
+            @Value("${app.seed.admin.email:admin@projectx.test}") String adminEmail,
             @Value("${app.seed.admin.password:Admin@12345}") String adminPassword) {
 
         return _ -> {

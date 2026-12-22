@@ -3,20 +3,31 @@ package com.projectx.projectx1;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import com.projectx.projectx1.config.JwtService;
 import com.projectx.projectx1.dto.AuthProvider;
 import com.projectx.projectx1.dto.UserRole;
+import com.projectx.projectx1.dto.entity.Admin;
+import com.projectx.projectx1.dto.entity.Landlord;
+import com.projectx.projectx1.dto.entity.Property;
 import com.projectx.projectx1.dto.entity.Tenant;
+import com.projectx.projectx1.dto.repo.AuditEventRepository;
+import com.projectx.projectx1.dto.repo.PropertyRepository;
+import com.projectx.projectx1.dto.repo.StaffAssignmentRepository;
 import com.projectx.projectx1.dto.repo.UserRepository;
 
+import java.time.Instant;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -27,6 +38,11 @@ class ProjectX1ApplicationTests {
     @Autowired JwtService jwtService;
     @Autowired UserRepository users;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired PropertyRepository properties;
+    @Autowired StaffAssignmentRepository assignments;
+    @Autowired AuditEventRepository auditEvents;
+    @Value("${app.seed.admin.email:admin@projectx.test}") String adminEmail;
+    @Value("${app.seed.admin.password}") String adminPassword;
 
     @Test
     void contextLoads() {
@@ -62,7 +78,16 @@ class ProjectX1ApplicationTests {
         String token = jwtService.generateToken(tenant.getId(), tenant.getEmail(), UserRole.TENANT).token();
 
         mvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("TENANT"))
+                .andExpect(jsonPath("$.reservation").doesNotExist())
+                .andExpect(jsonPath("$.residence").doesNotExist());
+        mvc.perform(get("/api/users/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().exists("WWW-Authenticate"));
+        mvc.perform(get("/api/users/me").header("Authorization", "Bearer invalid.token.here"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().exists("WWW-Authenticate"));
     }
 
     @Test
@@ -112,19 +137,204 @@ class ProjectX1ApplicationTests {
                                 {"email":"%s","password":"WrongP@ss123"}
                                 """.formatted(email)))
                 .andExpect(status().isUnauthorized());
+
+        String googleEmail = "google-only-" + UUID.randomUUID() + "@example.com";
+        users.save(Tenant.builder()
+                .email(googleEmail)
+                .fullName("Google Only")
+                .provider(AuthProvider.GOOGLE)
+                .enabled(true)
+                .build());
+        mvc.perform(post("/api/users/login")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"%s","password":"StrongP@ss123"}
+                                """.formatted(googleEmail)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("This account uses Google Sign-In. Please log in with Google."));
     }
 
     @Test
     void publicUnitBrowseAndMpesCallbackEndpointsRespond() throws Exception {
         mvc.perform(get("/api/units/available")).andExpect(status().isOk());
         mvc.perform(post("/mpesa/callback")
+                        .header("Authorization", "Bearer invalid.token.here")
                         .contentType("application/json")
                         .content("{\"Body\":{\"stkCallback\":{\"CheckoutRequestID\":\"unknown\",\"ResultCode\":1,\"ResultDesc\":\"Cancelled\"}}}"))
                 .andExpect(status().isOk());
     }
 
     @Test
-    void everyProtectedControllerRequiresAuthentication() throws Exception {
+    void publicTenantRegistrationValidatesRolesDuplicatesAndStaleBearer() throws Exception {
+        String email = "phase1-" + UUID.randomUUID() + "@projectx.test";
+        String registration = """
+                {
+                  "email":"%s",
+                  "password":"StrongP@ss1234!",
+                  "fullName":"Phase One Tenant",
+                  "phoneNumber":"+254700000011",
+                  "role":"TENANT",
+                  "unitNumber":"KH-A102",
+                  "assignedPropertyCode":"TEST"
+                }
+                """.formatted(email);
+
+        mvc.perform(post("/api/users/register")
+                        .header("Authorization", "Bearer invalid.token.here")
+                        .contentType("application/json")
+                        .content(registration))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value(email))
+                .andExpect(jsonPath("$.role").value("TENANT"));
+        Tenant created = (Tenant) users.findByEmailIgnoreCase(email).orElseThrow();
+        assertTrue(created.getUnitNumber().equals("KH-A102"));
+        assertTrue(auditEvents.findByRecordTypeAndRecordIdOrderByOccurredAtUtcDesc(
+                        "USER_REGISTRATION", created.getId()).stream()
+                .anyMatch(event -> event.getNewState().equals("REGISTERED")
+                        && event.getActorId().equals(created.getId())
+                        && event.getActorRole() == UserRole.TENANT
+                        && event.getReason().equals("Public tenant registration")));
+
+        mvc.perform(post("/api/users/register")
+                        .contentType("application/json")
+                        .content(registration.replace("+254700000011", "254700000011")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.phoneNumber").exists());
+
+        for (String role : new String[]{"ADMIN", "AGENT", "CARETAKER", "LANDLORD"}) {
+            mvc.perform(post("/api/users/register")
+                            .contentType("application/json")
+                            .content(registration.replace(email, role.toLowerCase() + "-" + UUID.randomUUID() + "@projectx.test")
+                                    .replace("\"TENANT\"", "\"" + role + "\"")))
+                    .andExpect(status().isForbidden());
+        }
+
+        mvc.perform(post("/api/users/register")
+                        .contentType("application/json")
+                        .content(registration))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Email is already registered."));
+        assertTrue(users.findAll().stream().filter(user -> user.getEmail().equalsIgnoreCase(email)).count() == 1);
+    }
+
+    @Test
+    void seededAdminInvitesAndAcceptsAllStaffRoles() throws Exception {
+        mvc.perform(post("/api/users/login")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"%s","password":"%s"}
+                                """.formatted(adminEmail, adminPassword)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+        Admin admin = (Admin) users.findByEmailIgnoreCase(adminEmail).orElseThrow();
+        String adminToken = mvc.perform(post("/api/users/login")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"%s","password":"%s"}
+                                """.formatted(adminEmail, adminPassword)))
+                .andReturn().getResponse().getContentAsString();
+        String jwt = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(adminToken).get("token").asText();
+
+        Landlord landlord = users.save(Landlord.builder()
+                .email("property-owner-" + UUID.randomUUID() + "@projectx.test")
+                .passwordHash(passwordEncoder.encode("StrongP@ss1234!"))
+                .fullName("Property Owner")
+                .phoneNumber("+254700000010")
+                .enabled(true)
+                .build());
+        Property property = properties.save(Property.builder()
+                .propertyCode("P-" + UUID.randomUUID().toString().substring(0, 8))
+                .name("Integration Property")
+                .location("Nairobi")
+                .landlord(landlord)
+                .build());
+
+        for (String role : new String[]{"ADMIN", "LANDLORD", "AGENT", "CARETAKER"}) {
+            String email = role.toLowerCase() + "-" + UUID.randomUUID() + "@projectx.test";
+            String inviteBody = """
+                    {
+                      "email":"%s",
+                      "role":"%s",
+                      "propertyId":"%s",
+                      "approvalLimitMinor":5000000,
+                      "financialAuthority":true,
+                      "canCompleteDeparture":true,
+                      "expiresAt":"%s"
+                    }
+                    """.formatted(email, role, property.getId(), Instant.now().plusSeconds(86400).toString());
+            var invitationResponse = mvc.perform(post("/api/invitations")
+                            .header("Authorization", "Bearer " + jwt)
+                            .contentType("application/json")
+                            .content(inviteBody))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.token").isNotEmpty())
+                    .andReturn();
+            String token = new com.fasterxml.jackson.databind.ObjectMapper()
+                    .readTree(invitationResponse.getResponse().getContentAsString()).get("token").asText();
+
+            var accepted = mvc.perform(post("/api/invitations/accept")
+                            .header("Authorization", "Bearer invalid.token.here")
+                            .contentType("application/json")
+                            .content("""
+                                    {"token":"%s","fullName":"Invited %s","phoneNumber":"+254700000020","password":"StrongP@ss1234!"}
+                                    """.formatted(token, role)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.role").value(role))
+                    .andExpect(jsonPath("$.status").value("GRANTED"))
+                    .andReturn();
+            UUID userId = UUID.fromString(new com.fasterxml.jackson.databind.ObjectMapper()
+                    .readTree(accepted.getResponse().getContentAsString()).get("userId").asText());
+            var user = users.findById(userId).orElseThrow();
+            assertTrue(user.getRole().name().equals(role));
+            assertTrue(assignments.findFirstByUserIdAndPropertyIdAndActiveTrue(userId, property.getId()).isPresent());
+
+            mvc.perform(post("/api/users/login")
+                            .contentType("application/json")
+                            .content("""
+                                    {"email":"%s","password":"StrongP@ss1234!"}
+                                    """.formatted(email)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.role").value(role));
+
+            var inviteAudit = auditEvents.findByRecordTypeAndRecordIdOrderByOccurredAtUtcDesc(
+                    "STAFF_INVITE", UUID.fromString(new com.fasterxml.jackson.databind.ObjectMapper()
+                            .readTree(invitationResponse.getResponse().getContentAsString()).get("id").asText()));
+            assertTrue(inviteAudit.stream().anyMatch(event -> event.getPriorState().equals("NEW")
+                    && event.getNewState().equals("PENDING")
+                    && event.getActorId().equals(admin.getId())
+                    && event.getActorRole() == UserRole.ADMIN
+                    && event.getPropertyId().equals(property.getId())
+                    && event.getReason().equals("Invited " + role)));
+            assertTrue(inviteAudit.stream().anyMatch(event -> event.getPriorState().equals("PENDING")
+                    && event.getNewState().equals("GRANTED")
+                    && event.getActorId().equals(userId)
+                    && event.getActorRole() == UserRole.valueOf(role)
+                    && event.getPropertyId().equals(property.getId())
+                    && event.getReason().equals("Accepted invite")));
+
+            mvc.perform(post("/api/invitations/accept")
+                            .contentType("application/json")
+                            .content("""
+                                    {"token":"%s","fullName":"Replay","phoneNumber":"+254700000021","password":"StrongP@ss1234!"}
+                                    """.formatted(token)))
+                    .andExpect(status().isNotFound());
+        }
+
+        mvc.perform(get("/api/users/me")).andExpect(status().isUnauthorized()).andExpect(header().exists("WWW-Authenticate"));
+        mvc.perform(get("/api/users/me").header("Authorization", "Bearer invalid.token.here"))
+                .andExpect(status().isUnauthorized()).andExpect(header().exists("WWW-Authenticate"));
+        mvc.perform(post("/api/invitations")
+                        .header("Authorization", "Bearer " + jwt)
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"tenant-invite@projectx.test","role":"TENANT","propertyId":"%s","approvalLimitMinor":0,"financialAuthority":false,"canCompleteDeparture":false,"expiresAt":"%s"}
+                                """.formatted(property.getId(), Instant.now().plusSeconds(86400))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void everyProtectedControllerRequiresAuthentication() {
         Stream<String[]> calls = Stream.of(
                 new String[]{"GET", "/api/users"},
                 new String[]{"GET", "/api/viewings"},

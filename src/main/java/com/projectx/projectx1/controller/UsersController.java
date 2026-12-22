@@ -14,6 +14,7 @@ import com.projectx.projectx1.dto.repo.PaymentRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.dto.repo.UserRepository;
 import com.projectx.projectx1.dto.response.UserProfileResponse;
+import com.projectx.projectx1.service.AuditService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -43,6 +44,8 @@ public class UsersController {
     private final UnitRepository unitRepository;
 
     private final PaymentRepository paymentRepository;
+
+    private final AuditService auditService;
 
     protected final PasswordEncoder passwordEncoder;
 
@@ -188,7 +191,7 @@ public class UsersController {
         }
 
         if (userRepository.existsByEmailIgnoreCase(request.email())) {
-            return ResponseEntity.badRequest()
+            return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "Email is already registered."));
         }
         var email = request.email().trim().toLowerCase(Locale.ROOT);
@@ -226,6 +229,8 @@ public class UsersController {
         };
         user.setEnabled(true);
         User saved = userRepository.save(user);
+        auditService.record("USER_REGISTRATION", saved.getId(), "NEW", "REGISTERED",
+                saved.getId(), saved.getRole(), null, "Public tenant registration", 0L);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new RegisterResponse(saved.getId(), saved.getEmail(), saved.getFullName(), saved.getRole()));

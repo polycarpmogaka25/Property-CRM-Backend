@@ -27,3 +27,8 @@ mpesa:
   shortcode: 174379
   passkey: test
   callback-url: https://example.invalid/mpesa/callback
+
+app:
+  seed:
+    admin:
+      password: StrongP@ss1234!

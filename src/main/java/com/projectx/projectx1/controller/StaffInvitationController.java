@@ -2,6 +2,7 @@ package com.projectx.projectx1.controller;
 
 import com.projectx.projectx1.dto.AuthProvider;
 import com.projectx.projectx1.dto.UserRole;
+import com.projectx.projectx1.dto.entity.Admin;
 import com.projectx.projectx1.dto.entity.Agent;
 import com.projectx.projectx1.dto.entity.Caretaker;
 import com.projectx.projectx1.dto.entity.Landlord;
@@ -138,6 +139,7 @@ public class StaffInvitationController {
         User user = userRepo.findByEmailIgnoreCase(invite.getEmail()).orElseGet(() -> {
             String enc = passwordEncoder.encode(req.password());
             User created = switch (invite.getRole()) {
+                case ADMIN -> Admin.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).provider(AuthProvider.LOCAL).enabled(true).superAdmin(false).department("Property Staff").build();
                 case AGENT -> Agent.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).provider(AuthProvider.LOCAL).enabled(true).build();
                 case CARETAKER -> Caretaker.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).hireDate(LocalDate.now()).provider(AuthProvider.LOCAL).enabled(true).build();
                 case LANDLORD -> Landlord.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).provider(AuthProvider.LOCAL).enabled(true).build();
