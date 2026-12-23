@@ -1,6 +1,8 @@
 package com.projectx.projectx1.service;
 
 import com.projectx.projectx1.dto.UnitStatus;
+import com.projectx.projectx1.dto.entity.entity.PaymentAttempt;
+import com.projectx.projectx1.dto.entity.entity.ReconciliationCase;
 import com.projectx.projectx1.dto.repo.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

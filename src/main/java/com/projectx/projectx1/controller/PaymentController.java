@@ -1,6 +1,6 @@
 package com.projectx.projectx1.controller;
 
-import com.projectx.projectx1.dto.repo.PaymentAttempt;
+import com.projectx.projectx1.dto.entity.entity.PaymentAttempt;
 import com.projectx.projectx1.dto.repo.PaymentAttemptRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.service.AuditService;
@@ -209,7 +209,7 @@ public class PaymentController {
     @Transactional
     @PostMapping("/{paymentId}/verify-direct")
     public ResponseEntity<?> verifyDirect(@PathVariable UUID paymentId, @Valid @RequestBody VerifyDirectRequest req, @AuthenticationPrincipal Jwt jwt) {
-        UUID actorId = authority.userId(jwt);
+        var actorId = authority.userId(jwt);
         var a = attempts.findById(paymentId).orElse(null);
         if (a == null)
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Payment not found."));
@@ -221,7 +221,8 @@ public class PaymentController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Independent financial authority within limit required."));
         }
 
-        String decision = req.decision().trim().toUpperCase(Locale.ROOT);
+        var decision = req.decision().trim().toUpperCase(Locale.ROOT);
+
         if ("VERIFIED".equals(decision)) {
             a.setStatus("COMPLETED");
             a.setPaidAt(Instant.now());
@@ -238,14 +239,13 @@ public class PaymentController {
     }
 
     private String normalizeMsisdn(String raw) {
-        if (raw == null) {
+        if (raw == null)
             return "";
-        }
+
         var cleaned = raw.trim()
                 .replaceAll("[\\s-]+", "")
                 .replaceFirst("^\\+(?=254)", "");
 
-        // Convert 07XXXXXXXX / 01XXXXXXXX (0 + 9 digits) -> 2547XXXXXXXX / 2541XXXXXXXX
         if (cleaned.matches("^0[71]\\d{8}$")) {
             return "254" + cleaned.substring(1);
         }
@@ -253,7 +253,7 @@ public class PaymentController {
     }
 
     private String hashPayload(UUID tenantId, InitiatePaymentRequest r) {
-        String raw = tenantId + "|" + r.unitId() + "|" + r.invoiceId() + "|" + r.purpose() + "|" + r.paymentMethod() + "|" + r.amountMinor() + "|" + r.currency() + "|" + Objects.toString(r.phoneNumber(), "") + "|" + Objects.toString(r.transactionReference(), "");
+        var raw = tenantId + "|" + r.unitId() + "|" + r.invoiceId() + "|" + r.purpose() + "|" + r.paymentMethod() + "|" + r.amountMinor() + "|" + r.currency() + "|" + Objects.toString(r.phoneNumber(), "") + "|" + Objects.toString(r.transactionReference(), "");
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception e) {
@@ -270,10 +270,8 @@ public class PaymentController {
             @NotBlank String currency,
             String phoneNumber,
             String transactionReference
-    ) {
-    }
+    ) {}
 
-    public record VerifyDirectRequest(@NotBlank String decision, @NotBlank String reason) {
-    }
+    public record VerifyDirectRequest(@NotBlank String decision, @NotBlank String reason) {}
 }
 

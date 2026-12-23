@@ -11,7 +11,8 @@ import com.projectx.projectx1.config.JwtService;
 import com.projectx.projectx1.domain.dto.RegisterRequest;
 import com.projectx.projectx1.dto.*;
 import com.projectx.projectx1.dto.entity.*;
-import com.projectx.projectx1.dto.repo.PaymentRepository;
+import com.projectx.projectx1.dto.entity.entity.PaymentAttempt;
+import com.projectx.projectx1.dto.repo.PaymentAttemptRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.dto.repo.UserRepository;
 import com.projectx.projectx1.dto.response.UserProfileResponse;
@@ -42,7 +43,7 @@ public class UsersController {
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final UnitRepository unitRepository;
-    private final PaymentRepository paymentRepository;
+    private final PaymentAttemptRepository paymentRepository;
     private final AuditService auditService;
 
     @SecurityRequirements
@@ -257,12 +258,12 @@ public class UsersController {
                     } else if (unit.getStatus() == UnitStatus.OCCUPIED) {
                         var agent = property != null ? property.getAgent() : null;
                         var moveInDate = paymentRepository
-                                .findFirstByTenantIdAndUnitIdAndStatusOrderByPaidAtAsc(
+                                .findFirstByTenantIdAndUnitIdAndStatusOrderByIdDesc(
                                         currentUser.id(), unit.getId(), PaymentStatus.COMPLETED)
-                                .map(Payment::getPaidAt)
+                                .map(PaymentAttempt::getPaidAt)
                                 .orElse(null);
 
-                        long yearsLived = moveInDate == null ? 0L : ChronoUnit.YEARS.between(
+                        var yearsLived = moveInDate == null ? 0L : ChronoUnit.YEARS.between(
                                 moveInDate.atZone(ZoneOffset.UTC).toLocalDate(),
                                 LocalDate.now(ZoneOffset.UTC));
                         residence = new UserProfileResponse.ResidenceInfo(

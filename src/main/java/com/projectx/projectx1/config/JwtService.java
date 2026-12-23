@@ -25,10 +25,7 @@ public class JwtService {
 
     private final Duration expiry;
 
-    public JwtService(
-            JwtEncoder jwtEncoder,
-            @Value("${jwt.issuer}") String issuer,
-            @Value("${jwt.expiry-minutes:60}") long expiryMinutes) {
+    public JwtService(JwtEncoder jwtEncoder, @Value("${jwt.issuer}") String issuer, @Value("${jwt.expiry-minutes:60}") long expiryMinutes) {
 
         if (expiryMinutes <= 0) {
             throw new IllegalArgumentException("JWT expiryMinutes must be greater than zero");
@@ -62,8 +59,7 @@ public class JwtService {
                 .claim("roles", List.of(role.name()))
                 .build();
 
-        var header = JwsHeader.with(MacAlgorithm.HS256)
-                .build();
+        var header = JwsHeader.with(MacAlgorithm.HS256).build();
 
         var token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
 

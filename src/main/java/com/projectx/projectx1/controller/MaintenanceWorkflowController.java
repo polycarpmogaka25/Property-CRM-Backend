@@ -104,8 +104,10 @@ public class MaintenanceWorkflowController {
     @Transactional
     @PostMapping("/{id}/quotes")
     public ResponseEntity<?> submitQuote(@PathVariable UUID id, @Valid @RequestBody SubmitQuoteRequest req, @AuthenticationPrincipal Jwt jwt) {
+
         var t = tickets.findById(id).orElse(null);
-        if (t == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ticket not found."));
+        if (t == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ticket not found."));
         if ("CLOSED".equals(t.getStatus()))
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Ticket is CLOSED."));
 
@@ -194,7 +196,8 @@ public class MaintenanceWorkflowController {
     public ResponseEntity<?> verify(@PathVariable UUID id, @Valid @RequestBody VerifyRequest req, @AuthenticationPrincipal Jwt jwt) {
         UUID actorId = authority.userId(jwt);
         var t = tickets.findById(id).orElse(null);
-        if (t == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ticket not found."));
+        if (t == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ticket not found."));
         if ("CLOSED".equals(t.getStatus()))
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "CLOSED tickets are immutable."));
         if (!"RESOLVED".equals(t.getStatus()))

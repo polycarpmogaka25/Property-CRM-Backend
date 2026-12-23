@@ -1,6 +1,6 @@
 package com.projectx.projectx1.controller;
 
-import com.projectx.projectx1.dto.repo.ReconciliationCase;
+import com.projectx.projectx1.dto.entity.entity.ReconciliationCase;
 import com.projectx.projectx1.dto.repo.ReconciliationCaseRepository;
 import com.projectx.projectx1.service.AuditService;
 import com.projectx.projectx1.service.AuthorityService;

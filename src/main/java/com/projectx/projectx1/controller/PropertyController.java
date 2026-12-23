@@ -33,21 +33,23 @@ public class PropertyController {
     private static final long MAX_MINOR_AMOUNT = 999_999_999_999L;
 
     private final PropertyRepository properties;
+
     private final UnitRepository units;
+
     private final UserRepository users;
+
     private final AuthorityService authority;
+
     private final AuditService audit;
 
     @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD')")
     @Transactional
     @PostMapping
-    public ResponseEntity<?> createProperty(
-            @Valid @RequestBody CreatePropertyRequest request,
-            @AuthenticationPrincipal Jwt jwt) {
-        UUID actorId = authority.userId(jwt);
-        UserRole actorRole = authority.role(jwt);
+    public ResponseEntity<?> createProperty(@Valid @RequestBody CreatePropertyRequest request, @AuthenticationPrincipal Jwt jwt) {
+        var actorId = authority.userId(jwt);
+        var actorRole = authority.role(jwt);
 
-        UUID landlordId = actorRole == UserRole.LANDLORD ? actorId : request.landlordId();
+        var landlordId = actorRole == UserRole.LANDLORD ? actorId : request.landlordId();
         if (landlordId == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "landlordId is required for ADMIN property creation."));
         }
@@ -101,13 +103,10 @@ public class PropertyController {
     @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD', 'AGENT')")
     @Transactional
     @PostMapping("/{propertyId}/units")
-    public ResponseEntity<?> createUnit(
-            @PathVariable UUID propertyId,
-            @Valid @RequestBody UnitRequest request,
-            @AuthenticationPrincipal Jwt jwt) {
-        UUID actorId = authority.userId(jwt);
-        UserRole actorRole = authority.role(jwt);
-        Property property = properties.findById(propertyId).orElse(null);
+    public ResponseEntity<?> createUnit(@PathVariable UUID propertyId, @Valid @RequestBody UnitRequest request, @AuthenticationPrincipal Jwt jwt) {
+        var actorId = authority.userId(jwt);
+        var actorRole = authority.role(jwt);
+        var property = properties.findById(propertyId).orElse(null);
         if (property == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Property not found."));
         }
@@ -130,9 +129,7 @@ public class PropertyController {
     @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD', 'AGENT', 'CARETAKER')")
     @Transactional(readOnly = true)
     @GetMapping("/{propertyId}/units")
-    public ResponseEntity<?> getUnits(
-            @PathVariable UUID propertyId,
-            @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<?> getUnits(@PathVariable UUID propertyId, @AuthenticationPrincipal Jwt jwt) {
         var actorId = authority.userId(jwt);
         var actorRole = authority.role(jwt);
         var property = properties.findById(propertyId).orElse(null);

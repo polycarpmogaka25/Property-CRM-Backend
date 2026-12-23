@@ -73,11 +73,13 @@ public class ViewingAppointmentController {
         }
 
         var property = propertyRepository.findById(request.propertyId()).orElse(null);
+
         if (property == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Property not found."));
         }
 
         var host = property.getAgent() != null ? property.getAgent() : property.getCaretaker();
+
         if (host == null) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "This property has no assigned Agent or Caretaker to host viewings."));
@@ -131,8 +133,7 @@ public class ViewingAppointmentController {
     @Operation(summary = "List visible viewing appointments")
     @Transactional(readOnly = true)
     @GetMapping
-    public ResponseEntity<List<ViewingAppointmentResponse>> listMyViewings(
-            @AuthenticationPrincipal Jwt jwt, Authentication auth) {
+    public ResponseEntity<List<ViewingAppointmentResponse>> listMyViewings(@AuthenticationPrincipal Jwt jwt, Authentication auth) {
         var userId = authority.userId(jwt);
         var results = authority.isAdmin(auth)
                 ? viewingRepository.findAll()
@@ -143,11 +144,7 @@ public class ViewingAppointmentController {
     @Operation(summary = "Update viewing status, propose reschedule, or record no-show")
     @Transactional
     @PatchMapping("/{id}/status")
-    public ResponseEntity<?> updateStatus(
-            @PathVariable UUID id,
-            @Valid @RequestBody UpdateViewingStatusRequest request,
-            @AuthenticationPrincipal Jwt jwt,
-            Authentication auth) {
+    public ResponseEntity<?> updateStatus(@PathVariable UUID id, @Valid @RequestBody UpdateViewingStatusRequest request, @AuthenticationPrincipal Jwt jwt, Authentication auth) {
 
         var userId = authority.userId(jwt);
         var appointment = viewingRepository.findById(id).orElse(null);
@@ -157,6 +154,7 @@ public class ViewingAppointmentController {
 
         // Check authorization FIRST to prevent state probing
         var admin = authority.isAdmin(auth);
+
         var isTenantOwner = appointment.getTenant().getId().equals(userId);
         var isHostOrLandlord = (appointment.getHost() != null && appointment.getHost().getId().equals(userId))
                 || (appointment.getProperty().getLandlord() != null
@@ -175,6 +173,7 @@ public class ViewingAppointmentController {
         }
 
         var target = request.status();
+
         if (target == ViewingStatus.PENDING) {
             return ResponseEntity.badRequest().body(Map.of("error", "Cannot revert a viewing back to PENDING."));
         }

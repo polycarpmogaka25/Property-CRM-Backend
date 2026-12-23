@@ -46,8 +46,7 @@ public class MpesaCallbackController {
             var receipt = extractItemString(stkCallback);
             var amountMinor = extractAmountMinor(stkCallback);
 
-            postingService.applyProviderResult(
-                    checkoutRequestId, resultCode, resultDesc, receipt, amountMinor, "CALLBACK");
+            postingService.applyProviderResult(checkoutRequestId, resultCode, resultDesc, receipt, amountMinor, "CALLBACK");
         } catch (Exception e) {
             log.error("Error processing M-Pesa callback: {}", e.getMessage(), e);
         }
@@ -72,12 +71,17 @@ public class MpesaCallbackController {
     }
 
     private Long extractAmountMinor(JsonNode stkCallback) {
+
         var items = stkCallback.path("CallbackMetadata").path("Item");
+
         if (!items.isArray())
             return null;
         for (JsonNode item : items) {
+            
             if ("Amount".equals(item.path("Name").asString(""))) {
+
                 var val = item.path("Value");
+
                 if (val.isMissingNode() || val.isNull())
                     return null;
                 var major = val.isNumber()

@@ -1,4 +1,4 @@
-package com.projectx.projectx1.dto.repo;
+package com.projectx.projectx1.dto.entity.entity;
 
 import jakarta.persistence.*;
 import lombok.*;

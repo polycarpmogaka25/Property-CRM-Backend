@@ -1,5 +1,7 @@
 package com.projectx.projectx1.dto.repo;
 
+import com.projectx.projectx1.dto.PaymentStatus;
+import com.projectx.projectx1.dto.entity.entity.PaymentAttempt;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -20,4 +22,6 @@ public interface PaymentAttemptRepository extends JpaRepository<PaymentAttempt, 
 
     @Query(value = "SELECT * FROM payment_attempts WHERE checkout_request_id = :cid FOR UPDATE", nativeQuery = true)
     Optional<PaymentAttempt> findByCheckoutRequestIdForUpdate(@Param("cid") String checkoutRequestId);
+
+    Optional<PaymentAttempt> findFirstByTenantIdAndUnitIdAndStatusOrderByIdDesc(UUID id, UUID id1, PaymentStatus paymentStatus);
 }

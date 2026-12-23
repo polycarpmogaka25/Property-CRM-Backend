@@ -3,7 +3,7 @@ package com.projectx.projectx1.controller;
 import com.projectx.projectx1.dto.UserRole;
 import com.projectx.projectx1.dto.entity.Property;
 import com.projectx.projectx1.dto.entity.Unit;
-import com.projectx.projectx1.dto.repo.PaymentAttempt;
+import com.projectx.projectx1.dto.entity.entity.PaymentAttempt;
 import com.projectx.projectx1.dto.repo.PaymentAttemptRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.service.AuditService;
