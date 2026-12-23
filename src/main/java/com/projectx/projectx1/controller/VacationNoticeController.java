@@ -3,8 +3,8 @@ package com.projectx.projectx1.controller;
 import module java.base;
 import com.projectx.projectx1.config.DeadlinePolicy;
 import com.projectx.projectx1.dto.UnitStatus;
-import com.projectx.projectx1.dto.entity.entity.VacationNotice;
 import com.projectx.projectx1.dto.entity.entity.DepositSettlement;
+import com.projectx.projectx1.dto.entity.entity.VacationNotice;
 import com.projectx.projectx1.dto.repo.DepositSettlementRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.dto.repo.VacationNoticeRepository;
@@ -34,26 +34,29 @@ public class VacationNoticeController {
     private static final Set<String> ACTIVE = Set.of("SUBMITTED", "ACKNOWLEDGED", "INSPECTION_SCHEDULED");
 
     private final VacationNoticeRepository notices;
+
     private final DepositSettlementRepository settlements;
+
     private final UnitRepository units;
+
     private final AuthorityService authority;
+
     private final AuditService audit;
 
-    public record SubmitNoticeRequest(@NotNull UUID unitId, @NotNull LocalDate intendedMoveOutDate, @NotBlank String reason, String forwardingContact) {}
-    public record UpdateNoticeRequest(@NotBlank String status, String notes) {}
-    public record ClearanceRequest(boolean ready, UUID blockingWorkOrderId, String notes) {}
-
-    @Operation(summary = "Submit move-out notice (flags < 30 days as shortNotice, QA11)")
+    @Operation(summary = "Submit move-out notice (flags < 30 days as shortNotice)")
     @PreAuthorize("hasRole('TENANT')")
     @Transactional
     @PostMapping
     public ResponseEntity<?> submit(@Valid @RequestBody SubmitNoticeRequest req, @AuthenticationPrincipal Jwt jwt) {
-        UUID tenantId = authority.userId(jwt);
+        var tenantId = authority.userId(jwt);
+
         if (req.intendedMoveOutDate().isBefore(LocalDate.now(DeadlinePolicy.NAIROBI))) {
             return ResponseEntity.badRequest().body(Map.of("error", "intendedMoveOutDate cannot be in the past."));
         }
         var unit = units.findById(req.unitId()).orElse(null);
-        if (unit == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
+
+        if (unit == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
         if (unit.getStatus() != UnitStatus.OCCUPIED || !Objects.equals(unit.getReservedByTenantId(), tenantId)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Notice requires your own OCCUPIED unit."));
         }
@@ -82,14 +85,15 @@ public class VacationNoticeController {
     @Transactional
     @PatchMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable UUID id, @Valid @RequestBody UpdateNoticeRequest req, @AuthenticationPrincipal Jwt jwt) {
-        UUID actorId = authority.userId(jwt);
+        var actorId = authority.userId(jwt);
         var n = notices.findById(id).orElse(null);
-        if (n == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Notice not found."));
+        if (n == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Notice not found."));
         if ("COMPLETED".equals(n.getStatus()) || "WITHDRAWN".equals(n.getStatus())) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Notice is already terminal (" + n.getStatus() + ")."));
         }
 
-        String target = req.status().trim().toUpperCase(Locale.ROOT);
+        var target = req.status().trim().toUpperCase(Locale.ROOT);
         if ("WITHDRAWN".equals(target)) {
             if (!n.getTenantId().equals(actorId)) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Only the tenant may withdraw an active notice."));
@@ -106,7 +110,7 @@ public class VacationNoticeController {
         }
 
         if ("COMPLETED".equals(target)) {
-            String prior = n.getStatus();
+            var prior = n.getStatus();
             n.setStatus("COMPLETED");
             notices.save(n);
 
@@ -142,7 +146,8 @@ public class VacationNoticeController {
     @PostMapping("/units/{unitId}/clearance")
     public ResponseEntity<?> clearVacantUnit(@PathVariable UUID unitId, @RequestBody ClearanceRequest req, @AuthenticationPrincipal Jwt jwt) {
         var unit = units.findByIdForUpdate(unitId).orElse(null);
-        if (unit == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
+        if (unit == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
         if (unit.getStatus() == UnitStatus.OCCUPIED) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Cannot clear an OCCUPIED unit."));
         }
@@ -153,5 +158,15 @@ public class VacationNoticeController {
         units.save(unit);
         audit.record("UNIT_CLEARANCE", unit.getId(), "VACANT", req.ready() ? "READY" : "REPAIRS_REQUIRED", authority.userId(jwt), authority.role(jwt), unit.getProperty().getId(), req.notes(), unit.getVersion());
         return ResponseEntity.ok(Map.of("unitId", unit.getId(), "readyForListing", unit.isReadyForListing(), "status", unit.getStatus()));
+    }
+
+    public record SubmitNoticeRequest(@NotNull UUID unitId, @NotNull LocalDate intendedMoveOutDate,
+                                      @NotBlank String reason, String forwardingContact) {
+    }
+
+    public record UpdateNoticeRequest(@NotBlank String status, String notes) {
+    }
+
+    public record ClearanceRequest(boolean ready, UUID blockingWorkOrderId, String notes) {
     }
 }

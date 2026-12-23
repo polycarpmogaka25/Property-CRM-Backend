@@ -11,7 +11,10 @@ import com.projectx.projectx1.service.AuthorityService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,35 +31,36 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/settlements")
 @RequiredArgsConstructor
-@Tag(name = "Settlements & Payouts", description = "T13, AD12, AD13, QA13")
+@Tag(name = "Settlements & Payouts", description = "Settlements & Payouts")
 public class SettlementAndPayoutController {
 
     private final DepositSettlementRepository settlements;
+
     private final RefundObligationRepository obligations;
+
     private final PayoutAttemptRepository payouts;
+
     private final UnitRepository units;
+
     private final AuthorityService authority;
+
     private final AuditService audit;
 
-    public record ApproveRefundRequest(@PositiveOrZero long approvedDeductionsMinor, @PositiveOrZero long disputedMinor,
-                                       @Positive long refundMinor, @NotBlank String maskedDestination, @NotNull UUID proposedById) {}
-    public record ExecutePayoutRequest(@NotBlank String executionReference) {}
-    public record ConfirmPayoutRequest(boolean succeeded, String providerReceipt, String failureReason) {}
-
-    @Operation(summary = "Independently approve deductions and reserve undisputed refund funds (AD12 / QA13)")
+    @Operation(summary = "Independently approve deductions and reserve undisputed refund funds")
     @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD')")
     @Transactional
     @PostMapping("/{settlementId}/approve-refund")
     public ResponseEntity<?> approveRefund(@PathVariable UUID settlementId, @Valid @RequestBody ApproveRefundRequest req, @AuthenticationPrincipal Jwt jwt) {
-        UUID actorId = authority.userId(jwt);
+        var actorId = authority.userId(jwt);
         var s = settlements.findById(settlementId).orElse(null);
-        if (s == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Settlement not found."));
+        if (s == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Settlement not found."));
         var unit = units.findById(s.getUnitId()).orElseThrow();
         if (!authority.canApproveAmount(actorId, authority.role(jwt), unit.getProperty(), req.refundMinor(), req.proposedById())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Independent financial approval within ceiling required."));
         }
 
-        long available = s.getDepositHeldMinor() - req.approvedDeductionsMinor() - req.disputedMinor()
+        var available = s.getDepositHeldMinor() - req.approvedDeductionsMinor() - req.disputedMinor()
                 - s.getRefundedPaidMinor() - s.getReservedForPayoutMinor();
         if (req.refundMinor() > available) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -78,13 +82,14 @@ public class SettlementAndPayoutController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ob);
     }
 
-    @Operation(summary = "Start exactly-once payout attempt (blocks concurrent execution while pending/reconciling, QA13)")
+    @Operation(summary = "Start exactly-once payout attempt (blocks concurrent execution while pending/reconciling")
     @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD')")
     @Transactional
     @PostMapping("/obligations/{obligationId}/execute")
     public ResponseEntity<?> executePayout(@PathVariable UUID obligationId, @Valid @RequestBody ExecutePayoutRequest req, @AuthenticationPrincipal Jwt jwt) {
         var ob = obligations.findById(obligationId).orElse(null);
-        if (ob == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Obligation not found."));
+        if (ob == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Obligation not found."));
         if (!"APPROVED".equals(ob.getStatus())) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Obligation cannot execute in state " + ob.getStatus()));
         }
@@ -106,7 +111,8 @@ public class SettlementAndPayoutController {
     @PostMapping("/payouts/{attemptId}/confirm")
     public ResponseEntity<?> confirmPayout(@PathVariable UUID attemptId, @Valid @RequestBody ConfirmPayoutRequest req, @AuthenticationPrincipal Jwt jwt) {
         var p = payouts.findById(attemptId).orElse(null);
-        if (p == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Payout attempt not found."));
+        if (p == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Payout attempt not found."));
         var ob = obligations.findById(p.getObligationId()).orElseThrow();
         var s = settlements.findById(ob.getSettlementId()).orElseThrow();
 
@@ -125,11 +131,21 @@ public class SettlementAndPayoutController {
             p.setFailureReason(req.failureReason());
             ob.setStatus("APPROVED"); // Re-opens obligation for a linked new attempt
         }
-
         payouts.save(p);
         obligations.save(ob);
         settlements.save(s);
         audit.record("PAYOUT", p.getId(), "PENDING", p.getStatus(), authority.userId(jwt), authority.role(jwt), ob.getPropertyId(), req.succeeded() ? req.providerReceipt() : req.failureReason(), ob.getVersion());
         return ResponseEntity.ok(Map.of("payout", p, "obligationStatus", ob.getStatus(), "settlementStatus", s.getStatus()));
+    }
+
+    public record ApproveRefundRequest(@PositiveOrZero long approvedDeductionsMinor, @PositiveOrZero long disputedMinor,
+                                       @Positive long refundMinor, @NotBlank String maskedDestination,
+                                       @NotNull UUID proposedById) {
+    }
+
+    public record ExecutePayoutRequest(@NotBlank String executionReference) {
+    }
+
+    public record ConfirmPayoutRequest(boolean succeeded, String providerReceipt, String failureReason) {
     }
 }

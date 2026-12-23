@@ -29,19 +29,19 @@ public record CreatePaymentRequest(
         @Pattern(regexp = "^254[17]\\d{8}$", message = "Phone number must be in format 2547XXXXXXXX or 2541XXXXXXXX")
         String phoneNumber
 ) {
-        @AssertTrue(message = "phoneNumber is required when paymentMethod is MPESA")
-        public boolean isPhoneNumberValidForMpesa() {
-                if (paymentMethod == PaymentMethod.MPESA) {
-                        return phoneNumber != null && !phoneNumber.isBlank();
-                }
-                return true;
+    @AssertTrue(message = "phoneNumber is required when paymentMethod is MPESA")
+    public boolean isPhoneNumberValidForMpesa() {
+        if (paymentMethod == PaymentMethod.MPESA) {
+            return phoneNumber != null && !phoneNumber.isBlank();
         }
+        return true;
+    }
 
-        @AssertTrue(message = "transactionReference is required for non-MPESA payments")
-        public boolean isTransactionReferenceValid() {
-                if (paymentMethod != null && paymentMethod != PaymentMethod.MPESA) {
-                        return transactionReference != null && !transactionReference.isBlank();
-                }
-                return true;
+    @AssertTrue(message = "transactionReference is required for non-MPESA payments")
+    public boolean isTransactionReferenceValid() {
+        if (paymentMethod != null && paymentMethod != PaymentMethod.MPESA) {
+            return transactionReference != null && !transactionReference.isBlank();
         }
+        return true;
+    }
 }

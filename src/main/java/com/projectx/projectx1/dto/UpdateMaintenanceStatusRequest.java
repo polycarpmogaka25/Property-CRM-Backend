@@ -14,4 +14,5 @@ public record UpdateMaintenanceStatusRequest(
         @Size(max = 1000, message = "Resolution notes must not exceed 1000 characters")
         @Schema(description = "Optional notes detailing the inspection, repair, or closure", example = "Replaced the leaking kitchen sink valve.")
         String resolutionNotes
-) {}
+) {
+}

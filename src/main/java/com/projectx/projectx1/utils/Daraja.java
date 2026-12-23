@@ -20,7 +20,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class Daraja {
 
     private static final ParameterizedTypeReference<Map<String, Object>>
-            MAP_TYPE = new ParameterizedTypeReference<>() {};
+            MAP_TYPE = new ParameterizedTypeReference<>() {
+    };
 
     private final RestClient client;
     private final String key;
@@ -36,13 +37,9 @@ public class Daraja {
             @Value("${mpesa.passkey}") String passkey,
             @Value("${mpesa.callback-url}") String callback) {
 
-        if (callback == null
-                || !callback.startsWith("https://")
-                || !callback.endsWith("/mpesa/callback")) {
+        if (callback == null || !callback.startsWith("https://") || !callback.endsWith("/mpesa/callback")) {
 
-            throw new IllegalArgumentException(
-                    "Set a public HTTPS callback ending in /mpesa/callback"
-            );
+            throw new IllegalArgumentException("Set a public HTTPS callback ending in /mpesa/callback");
         }
 
         this.key = key;
@@ -71,13 +68,9 @@ public class Daraja {
                 .retrieve()
                 .body(MAP_TYPE);
 
-        if (auth == null
-                || !(auth.get("access_token") instanceof String token)
-                || token.isBlank()) {
+        if (auth == null || !(auth.get("access_token") instanceof String token) || token.isBlank()) {
 
-            throw new IllegalStateException(
-                    "Failed to obtain Daraja access token"
-            );
+            throw new IllegalStateException("Failed to obtain Daraja access token");
         }
 
         return token;
@@ -88,16 +81,11 @@ public class Daraja {
             String path,
             Map<String, Object> data) {
 
-        String token = getAccessToken();
+        var token = getAccessToken();
 
-        String time = ZonedDateTime.now(
-                        ZoneId.of("Africa/Nairobi"))
-                .format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+        var time = ZonedDateTime.now(ZoneId.of("Africa/Nairobi")).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
 
-        String password = Base64.getEncoder()
-                .encodeToString(
-                        (shortcode + passkey + time).getBytes(UTF_8)
-                );
+        var password = Base64.getEncoder().encodeToString((shortcode + passkey + time).getBytes(UTF_8));
 
         Map<String, Object> payload = new LinkedHashMap<>(data);
 

@@ -11,4 +11,5 @@ public record GoogleAuthRequest(
 
         @Schema(description = "Optional role for first-time registration (defaults to TENANT; ADMIN is forbidden)", example = "LANDLORD")
         UserRole role
-) {}
+) {
+}

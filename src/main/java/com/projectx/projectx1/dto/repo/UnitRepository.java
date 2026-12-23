@@ -2,11 +2,8 @@ package com.projectx.projectx1.dto.repo;
 
 
 import com.projectx.projectx1.dto.UnitStatus;
-import com.projectx.projectx1.dto.UnitType;
 import com.projectx.projectx1.dto.entity.Unit;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -23,12 +20,6 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
     // All units for a specific property (Story 1 & 2)
     List<Unit> findAllByPropertyIdOrderByUnitNumberAsc(UUID propertyId);
 
-    // Filter units within a property by status (e.g., AVAILABLE) or type (BEDSITTER, ONE_BEDROOM, etc.)
-    List<Unit> findAllByPropertyIdAndStatus(UUID propertyId, UnitStatus status);
-
-    List<Unit> findAllByPropertyIdAndUnitTypeAndStatus(UUID propertyId, UnitType unitType, UnitStatus status);
-
-    // Duplicate check for manual creation or CSV/Excel bulk upload (Story 1)
     boolean existsByPropertyIdAndUnitNumberIgnoreCase(UUID propertyId, String unitNumber);
 
     Optional<Unit> findByPropertyIdAndUnitNumberIgnoreCase(UUID propertyId, String unitNumber);
@@ -43,15 +34,15 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
     // Auto-release expired reservations back to AVAILABLE (Story 4 scheduled job)
     @Modifying
     @Query("""
-        UPDATE Unit u
-        SET u.status = com.projectx.projectx1.dto.UnitStatus.AVAILABLE,
-            u.reservedByTenant = null,
-            u.reservedUntil = null,
-            u.updatedAt = :now
-        WHERE u.status = com.projectx.projectx1.dto.UnitStatus.RESERVED
-          AND u.reservedUntil IS NOT NULL
-          AND u.reservedUntil < :now
-    """)
+                UPDATE Unit u
+                SET u.status = com.projectx.projectx1.dto.UnitStatus.AVAILABLE,
+                    u.reservedByTenant = null,
+                    u.reservedUntil = null,
+                    u.updatedAt = :now
+                WHERE u.status = com.projectx.projectx1.dto.UnitStatus.RESERVED
+                  AND u.reservedUntil IS NOT NULL
+                  AND u.reservedUntil < :now
+            """)
     int releaseExpiredReservations(@Param("now") Instant now);
 
     @Query("SELECT u FROM Unit u WHERE u.reservedByTenant.id = :tenantId ORDER BY u.updatedAt DESC")

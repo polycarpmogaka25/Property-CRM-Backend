@@ -16,8 +16,11 @@ import java.util.UUID;
 public class PaymentPostingService {
 
     private final PaymentAttemptRepository attempts;
+
     private final ReconciliationCaseRepository reconCases;
+
     private final UnitRepository units;
+
     private final AuditService audit;
 
     @Transactional
@@ -31,7 +34,7 @@ public class PaymentPostingService {
 
         PaymentAttempt a = attemptOpt.get();
         if ("COMPLETED".equals(a.getStatus())) {
-            return; // Idempotent replay (QA06)
+            return; // Idempotent replay
         }
 
         if (resultCode != 0) {
@@ -45,7 +48,7 @@ public class PaymentPostingService {
             return;
         }
 
-        // Strict verification on success (QA07)
+        // Strict verification on success
         if (receipt == null || receipt.isBlank()) {
             quarantine(a, receipt, reportedAmountMinor, "MISSING_RECEIPT");
             return;
@@ -63,7 +66,7 @@ public class PaymentPostingService {
             return;
         }
 
-        // Check unit assignment safety (QA08): never displace another tenant
+        // Check unit assignment safety: never displace another tenant
         var unit = units.findByIdForUpdate(a.getUnitId()).orElse(null);
         boolean moveInPurpose = "MOVE_IN_DEPOSIT".equals(a.getPurpose()) || "MOVE_IN_RENT".equals(a.getPurpose());
         if (moveInPurpose && (unit == null || unit.getStatus() != UnitStatus.RESERVED

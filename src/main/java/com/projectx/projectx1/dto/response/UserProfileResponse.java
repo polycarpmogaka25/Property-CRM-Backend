@@ -15,12 +15,14 @@ public record UserProfileResponse(
 ) {
     public record ReservationInfo(
             UUID unitId, String unitNumber, UUID propertyId, String propertyName, Instant reservedUntil
-    ) {}
+    ) {
+    }
 
     public record ResidenceInfo(
             UUID unitId, String unitNumber, UnitStatus currentStatus,
             UUID propertyId, String propertyName,
             String agentName, String agentPhone,
             Instant moveInDate, long yearsLived
-    ) {}
+    ) {
+    }
 }

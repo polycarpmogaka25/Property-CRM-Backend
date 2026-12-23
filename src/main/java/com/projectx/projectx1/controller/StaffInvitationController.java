@@ -6,7 +6,6 @@ import com.projectx.projectx1.dto.entity.Admin;
 import com.projectx.projectx1.dto.entity.Agent;
 import com.projectx.projectx1.dto.entity.Caretaker;
 import com.projectx.projectx1.dto.entity.Landlord;
-import com.projectx.projectx1.dto.entity.User;
 import com.projectx.projectx1.dto.entity.entity.StaffAssignment;
 import com.projectx.projectx1.dto.entity.entity.StaffInvitation;
 import com.projectx.projectx1.dto.repo.PropertyRepository;
@@ -24,20 +23,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
-
-import java.time.Instant;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -54,37 +44,26 @@ import java.util.*;
 public class StaffInvitationController {
 
     private final StaffInvitationRepository invitationRepo;
+
     private final StaffAssignmentRepository assignmentRepo;
+
     private final PropertyRepository propertyRepo;
+
     private final UserRepository userRepo;
+
     private final PasswordEncoder passwordEncoder;
+
     private final AuthorityService authority;
+
     private final AuditService auditService;
-
-    public record InviteRequest(
-            @Email @NotBlank String email,
-            @NotNull UserRole role,
-            @NotNull UUID propertyId,
-            @PositiveOrZero long approvalLimitMinor,
-            boolean financialAuthority,
-            boolean canCompleteDeparture,
-            @NotNull @Future Instant expiresAt
-    ) {}
-
-    public record AcceptInviteRequest(
-            @NotBlank String token,
-            @NotBlank String fullName,
-            @Pattern(regexp = "^\\+[1-9]\\d{6,14}$") String phoneNumber,
-            @NotBlank @Size(min = 10) String password
-    ) {}
 
     @Operation(summary = "Invite staff member scoped to a property")
     @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD')")
     @Transactional
     @PostMapping
     public ResponseEntity<?> invite(@Valid @RequestBody InviteRequest req, @AuthenticationPrincipal Jwt jwt) {
-        UUID actorId = authority.userId(jwt);
-        UserRole actorRole = authority.role(jwt);
+        var actorId = authority.userId(jwt);
+        var actorRole = authority.role(jwt);
 
         if (req.role() == UserRole.TENANT) {
             return ResponseEntity.badRequest().body(Map.of("error", "Use public registration for TENANT accounts."));
@@ -94,14 +73,15 @@ public class StaffInvitationController {
         }
 
         var property = propertyRepo.findById(req.propertyId()).orElse(null);
-        if (property == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Property not found."));
+        if (property == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Property not found."));
         if (!authority.hasPropertyAccess(actorId, actorRole, property)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Out-of-scope property assignment."));
         }
 
-        byte[] rawBytes = new byte[24];
+        var rawBytes = new byte[24];
         new SecureRandom().nextBytes(rawBytes);
-        String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(rawBytes);
+        var rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(rawBytes);
 
         var saved = invitationRepo.save(StaffInvitation.builder()
                 .email(req.email().trim().toLowerCase(Locale.ROOT))
@@ -168,13 +148,17 @@ public class StaffInvitationController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Property already has an assigned caretaker."));
         }
 
-        User user = existingUser.orElseGet(() -> {
-            String enc = passwordEncoder.encode(req.password());
-            User created = switch (invite.getRole()) {
-                case ADMIN -> Admin.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).provider(AuthProvider.LOCAL).enabled(true).superAdmin(false).department("Property Staff").build();
-                case AGENT -> Agent.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).provider(AuthProvider.LOCAL).enabled(true).build();
-                case CARETAKER -> Caretaker.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).hireDate(LocalDate.now()).provider(AuthProvider.LOCAL).enabled(true).build();
-                case LANDLORD -> Landlord.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).provider(AuthProvider.LOCAL).enabled(true).build();
+        var user = existingUser.orElseGet(() -> {
+            var enc = passwordEncoder.encode(req.password());
+            var created = switch (invite.getRole()) {
+                case ADMIN ->
+                        Admin.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).provider(AuthProvider.LOCAL).enabled(true).superAdmin(false).department("Property Staff").build();
+                case AGENT ->
+                        Agent.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).provider(AuthProvider.LOCAL).enabled(true).build();
+                case CARETAKER ->
+                        Caretaker.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).hireDate(LocalDate.now()).provider(AuthProvider.LOCAL).enabled(true).build();
+                case LANDLORD ->
+                        Landlord.builder().email(invite.getEmail()).passwordHash(enc).fullName(req.fullName()).phoneNumber(req.phoneNumber()).provider(AuthProvider.LOCAL).enabled(true).build();
                 default -> throw new IllegalStateException("Unsupported staff role: " + invite.getRole());
             };
             created.setInvitedById(invite.getInvitedBy());
@@ -220,8 +204,10 @@ public class StaffInvitationController {
     public ResponseEntity<?> revoke(@PathVariable UUID assignmentId, @RequestBody Map<String, String> body, @AuthenticationPrincipal Jwt jwt) {
         UUID actorId = authority.userId(jwt);
         var a = assignmentRepo.findById(assignmentId).orElse(null);
-        if (a == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Assignment not found."));
-        if (!a.isActive()) return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Assignment already revoked."));
+        if (a == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Assignment not found."));
+        if (!a.isActive())
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Assignment already revoked."));
 
         a.setActive(false);
         a.setRevokedBy(actorId);
@@ -251,5 +237,24 @@ public class StaffInvitationController {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    public record InviteRequest(
+            @Email @NotBlank String email,
+            @NotNull UserRole role,
+            @NotNull UUID propertyId,
+            @PositiveOrZero long approvalLimitMinor,
+            boolean financialAuthority,
+            boolean canCompleteDeparture,
+            @NotNull @Future Instant expiresAt
+    ) {
+    }
+
+    public record AcceptInviteRequest(
+            @NotBlank String token,
+            @NotBlank String fullName,
+            @Pattern(regexp = "^\\+[1-9]\\d{6,14}$") String phoneNumber,
+            @NotBlank @Size(min = 10) String password
+    ) {
     }
 }

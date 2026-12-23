@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin/audit")
 @PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
-@Tag(name = "Overdue Audit", description = "AD14 overdue items and trail exports")
+@Tag(name = "Overdue Audit", description = "overdue items and trail exports")
 public class AuditQueueController {
 
     private final AuditEventRepository auditRepo;

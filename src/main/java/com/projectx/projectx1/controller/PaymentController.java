@@ -5,6 +5,7 @@ import com.projectx.projectx1.dto.repo.PaymentAttemptRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.service.AuditService;
 import com.projectx.projectx1.service.AuthorityService;
+import com.projectx.projectx1.utils.Daraja;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -40,20 +41,9 @@ public class PaymentController {
 
     private final AuditService audit;
 
-    public record InitiatePaymentRequest(
-            @NotNull UUID unitId,
-            @NotNull UUID invoiceId,
-            @NotBlank String purpose,
-            @NotBlank String paymentMethod, // MPESA | BANK_TRANSFER | CHEQUE
-            @Positive long amountMinor,
-            @NotBlank String currency,
-            String phoneNumber,
-            String transactionReference
-    ) {}
+    private final Daraja daraja;
 
-    public record VerifyDirectRequest(@NotBlank String decision, @NotBlank String reason) {}
-
-    @Operation(summary = "Initiate M-Pesa STK Push (202) or submit direct payment reference for review (QA05)")
+    @Operation(summary = "Initiate M-Pesa STK Push (202) or submit direct payment reference for review")
     @PreAuthorize("hasRole('TENANT')")
     @Transactional
     @PostMapping
@@ -66,10 +56,10 @@ public class PaymentController {
             return ResponseEntity.badRequest().body(Map.of("error", "Idempotency-Key header is required."));
         }
 
-        UUID tenantId = authority.userId(jwt);
-        String hash = hashPayload(tenantId, req);
+        var tenantId = authority.userId(jwt);
+        var hash = hashPayload(tenantId, req);
 
-        // Idempotent replay check (QA05)
+        // Idempotent replay check
         var existing = attempts.findByIdempotencyKey(idempotencyKey.trim());
         if (existing.isPresent()) {
             if (!existing.get().getRequestHash().equals(hash)) {
@@ -80,33 +70,76 @@ public class PaymentController {
         }
 
         var unit = units.findById(req.unitId()).orElse(null);
-        if (unit == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
+        if (unit == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
 
-        String method = req.paymentMethod().trim().toUpperCase(Locale.ROOT);
+        var method = req.paymentMethod().trim().toUpperCase(Locale.ROOT);
         if ("MPESA".equals(method)) {
             if (req.transactionReference() != null && !req.transactionReference().isBlank()) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Leave transactionReference blank for MPESA STK Push."));
             }
-            String msisdn = normalizeMsisdn(req.phoneNumber());
+            if (!"KES".equalsIgnoreCase(req.currency()) || req.amountMinor() % 100 != 0
+                    || req.amountMinor() / 100 > Integer.MAX_VALUE) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "error", "M-Pesa payments require a whole-shilling amount in KES."
+                ));
+            }
+            var msisdn = normalizeMsisdn(req.phoneNumber());
             if (!msisdn.matches("^254[71]\\d{8}$")) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Valid Kenyan MSISDN (2547... or 2541...) required."));
+                return ResponseEntity.badRequest().body(Map.of(
+                        "error", "Valid Kenyan phone number required (07XXXXXXXX, 01XXXXXXXX, or 2547/2541 followed by 8 digits)."
+                ));
             }
             // Persist attempt BEFORE calling Safaricom Daraja
-            String checkoutId = "ws_CO_" + UUID.randomUUID().toString().replace("-", "").substring(0, 18);
             var saved = attempts.save(PaymentAttempt.builder()
                     .idempotencyKey(idempotencyKey.trim()).requestHash(hash)
-                    .tenantId(tenantId).unitId(unit.getId()).propertyId(unit.getProperty().getId())
-                    .invoiceId(req.invoiceId()).purpose(req.purpose().toUpperCase(Locale.ROOT))
-                    .method("MPESA").amountMinor(req.amountMinor()).currency(req.currency().toUpperCase(Locale.ROOT))
-                    .phoneMsisdn(msisdn).checkoutRequestId(checkoutId)
-                    .status("PENDING").createdAt(Instant.now()).build());
+                    .tenantId(tenantId)
+                    .unitId(unit.getId())
+                    .propertyId(unit.getProperty().getId())
+                    .invoiceId(req.invoiceId())
+                    .purpose(req.purpose().toUpperCase(Locale.ROOT))
+                    .method("MPESA")
+                    .amountMinor(req.amountMinor()).currency(req.currency().toUpperCase(Locale.ROOT))
+                    .phoneMsisdn(msisdn)
+                    .status("PENDING")
+                    .createdAt(Instant.now()).build());
 
-            // Invoke your Daraja STK Push client here using checkoutId & saved.getAmountMinor()
+            var providerResponse = daraja.push(
+                    msisdn,
+                    Math.toIntExact(saved.getAmountMinor() / 100),
+                    "PAY" + saved.getId().toString().replace("-", "").substring(0, 9));
+            var responseCode = providerResponse == null
+                    ? null
+                    : Objects.toString(providerResponse.get("ResponseCode"), null);
+            if (responseCode != null && !"0".equals(responseCode)) {
+                var description = Objects.toString(providerResponse.get("ResponseDescription"), "Daraja rejected the STK Push.");
+                saved.setStatus("FAILED");
+                saved.setProviderDesc(description);
+                attempts.save(saved);
+                audit.record("PAYMENT_ATTEMPT", saved.getId(), "PENDING", "FAILED", tenantId, authority.role(jwt), saved.getPropertyId(), description, saved.getVersion());
+                return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                        .body(Map.of("error", description, "payment", saved));
+            }
+            var checkoutRequestId = providerResponse == null
+                    ? null
+                    : providerResponse.get("CheckoutRequestID");
+            if (!(checkoutRequestId instanceof String checkoutId) || checkoutId.isBlank()) {
+                var description = "Daraja did not return a CheckoutRequestID.";
+                saved.setStatus("FAILED");
+                saved.setProviderDesc(description);
+                attempts.save(saved);
+                audit.record("PAYMENT_ATTEMPT", saved.getId(), "PENDING", "FAILED", tenantId, authority.role(jwt), saved.getPropertyId(), description, saved.getVersion());
+                return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                        .body(Map.of("error", description, "payment", saved));
+            }
+            saved.setCheckoutRequestId(checkoutId);
+            saved.setProviderDesc(Objects.toString(providerResponse.get("ResponseDescription"), null));
+            saved = attempts.save(saved);
             audit.record("PAYMENT_ATTEMPT", saved.getId(), "INITIATED", "PENDING", tenantId, authority.role(jwt), saved.getPropertyId(), "STK queued", saved.getVersion());
             return ResponseEntity.status(HttpStatus.ACCEPTED).body(saved);
         }
 
-        // Direct references require independent admin verification (AD05)
+        // Direct references require independent admin verification
         if (req.transactionReference() == null || req.transactionReference().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "transactionReference is required for direct payments."));
         }
@@ -126,21 +159,25 @@ public class PaymentController {
     @Transactional(readOnly = true)
     @GetMapping
     public ResponseEntity<List<PaymentAttempt>> list(@AuthenticationPrincipal Jwt jwt, Authentication auth) {
-        UUID userId = authority.userId(jwt);
-        return ResponseEntity.ok(authority.isAdmin(auth) ? attempts.findAll() : attempts.findByTenantIdOrderByCreatedAtDesc(userId));
+        var userId = authority.userId(jwt);
+        return ResponseEntity.ok(authority.isAdmin(auth) ?
+                attempts.findAll() :
+                attempts.findByTenantIdOrderByCreatedAtDesc(userId));
     }
 
-    @Operation(summary = "Get single payment attempt/receipt with strict ownership check (QA01)")
+    @Operation(summary = "Get single payment attempt/receipt with strict ownership check ")
     @Transactional(readOnly = true)
     @GetMapping("/{paymentId}")
     public ResponseEntity<?> getOne(@PathVariable UUID paymentId, @AuthenticationPrincipal Jwt jwt, Authentication auth) {
-        UUID userId = authority.userId(jwt);
+        var userId = authority.userId(jwt);
         var a = attempts.findById(paymentId).orElse(null);
-        if (a == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Payment not found."));
+        if (a == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Payment not found."));
         var unit = units.findById(a.getUnitId()).orElse(null);
         boolean allowed = authority.isAdmin(auth) || a.getTenantId().equals(userId)
                 || (unit != null && authority.hasPropertyAccess(userId, authority.role(jwt), unit.getProperty()));
-        if (!allowed) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied."));
+        if (!allowed)
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied."));
         return ResponseEntity.ok(a);
     }
 
@@ -148,16 +185,23 @@ public class PaymentController {
     @Transactional(readOnly = true)
     @GetMapping("/mpesa/query/{checkoutRequestId}")
     public ResponseEntity<?> queryMpesa(@PathVariable String checkoutRequestId, @AuthenticationPrincipal Jwt jwt, Authentication auth) {
-        UUID userId = authority.userId(jwt);
+        var userId = authority.userId(jwt);
         var a = attempts.findAll().stream()
                 .filter(p -> checkoutRequestId.equals(p.getCheckoutRequestId()))
                 .findFirst().orElse(null);
-        if (a == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Attempt not found."));
+        if (a == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Attempt not found."));
         var unit = units.findById(a.getUnitId()).orElse(null);
         boolean allowed = authority.isAdmin(auth) || a.getTenantId().equals(userId)
                 || (unit != null && authority.hasPropertyAccess(userId, authority.role(jwt), unit.getProperty()));
-        if (!allowed) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied."));
-        return ResponseEntity.ok(a);
+        if (!allowed)
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied."));
+        var providerResponse = daraja.query(checkoutRequestId);
+        if (providerResponse == null) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("error", "Daraja returned an empty status response."));
+        }
+        return ResponseEntity.ok(providerResponse);
     }
 
     @Operation(summary = "Independently verify or reject a direct payment reference (AD05)")
@@ -167,7 +211,8 @@ public class PaymentController {
     public ResponseEntity<?> verifyDirect(@PathVariable UUID paymentId, @Valid @RequestBody VerifyDirectRequest req, @AuthenticationPrincipal Jwt jwt) {
         UUID actorId = authority.userId(jwt);
         var a = attempts.findById(paymentId).orElse(null);
-        if (a == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Payment not found."));
+        if (a == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Payment not found."));
         if (!"VERIFYING".equals(a.getStatus())) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Payment is not awaiting verification (" + a.getStatus() + ")."));
         }
@@ -193,16 +238,42 @@ public class PaymentController {
     }
 
     private String normalizeMsisdn(String raw) {
-        return raw == null ? "" : raw.trim().replaceFirst("^\\+", "");
+        if (raw == null) {
+            return "";
+        }
+        var cleaned = raw.trim()
+                .replaceAll("[\\s-]+", "")
+                .replaceFirst("^\\+(?=254)", "");
+
+        // Convert 07XXXXXXXX / 01XXXXXXXX (0 + 9 digits) -> 2547XXXXXXXX / 2541XXXXXXXX
+        if (cleaned.matches("^0[71]\\d{8}$")) {
+            return "254" + cleaned.substring(1);
+        }
+        return cleaned;
     }
 
     private String hashPayload(UUID tenantId, InitiatePaymentRequest r) {
-        String raw = tenantId + "|" + r.unitId() + "|" + r.invoiceId() + "|" + r.purpose() + "|" + r.paymentMethod() + "|" + r.amountMinor() + "|" + r.currency() + "|" + Objects.toString(r.transactionReference(), "");
+        String raw = tenantId + "|" + r.unitId() + "|" + r.invoiceId() + "|" + r.purpose() + "|" + r.paymentMethod() + "|" + r.amountMinor() + "|" + r.currency() + "|" + Objects.toString(r.phoneNumber(), "") + "|" + Objects.toString(r.transactionReference(), "");
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    public record InitiatePaymentRequest(
+            @NotNull UUID unitId,
+            @NotNull UUID invoiceId,
+            @NotBlank String purpose,
+            @NotBlank String paymentMethod, // MPESA | BANK_TRANSFER | CHEQUE
+            @Positive long amountMinor,
+            @NotBlank String currency,
+            String phoneNumber,
+            String transactionReference
+    ) {
+    }
+
+    public record VerifyDirectRequest(@NotBlank String decision, @NotBlank String reason) {
     }
 }
 

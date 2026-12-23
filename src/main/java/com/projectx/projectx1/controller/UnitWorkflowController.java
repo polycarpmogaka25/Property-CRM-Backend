@@ -2,7 +2,6 @@ package com.projectx.projectx1.controller;
 
 import com.projectx.projectx1.config.DeadlinePolicy;
 import com.projectx.projectx1.dto.UnitStatus;
-import com.projectx.projectx1.dto.entity.Unit;
 import com.projectx.projectx1.dto.entity.entity.ListingVersion;
 import com.projectx.projectx1.dto.entity.entity.UnitHold;
 import com.projectx.projectx1.dto.repo.ListingVersionRepository;
@@ -30,28 +29,26 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/units")
 @RequiredArgsConstructor
-@Tag(name = "Inventory & Holds", description = "T02, AG01, AD02, AD03")
+@Tag(name = "Inventory & Holds", description = "Inventory & Holds")
 public class UnitWorkflowController {
 
     private static final Set<String> LIVE_HOLD_STATES = Set.of("ACTIVE", "AWAITING_PAYMENT", "PAYMENT_CHECK");
 
     private final UnitRepository unitRepo;
+
     private final UnitHoldRepository holdRepo;
+
     private final ListingVersionRepository listingRepo;
+
     private final AuthorityService authority;
+
     private final AuditService auditService;
 
-    public record SubmitListingRequest(@Positive long rentMinor, @PositiveOrZero long depositMinor, @NotBlank String currency) {}
-    public record ListingDecisionRequest(@NotBlank String decision, String reason) {}
-    public record ReserveRequest(@NotNull UUID tenantId, @Future Instant expiresAt, String reason) {}
-
     @SecurityRequirements
-    @Operation(summary = "Compare available, ready units without exposing tenant PII (T02)")
+    @Operation(summary = "Compare available, ready units without exposing tenant PII")
     @Transactional(readOnly = true)
     @GetMapping("/available")
-    public ResponseEntity<List> searchAvailable(
-            @RequestParam(required = false) String propertyName,
-            @RequestParam(required = false) Long maxRentMinor) {
+    public ResponseEntity<List> searchAvailable(@RequestParam(required = false) String propertyName, @RequestParam(required = false) Long maxRentMinor) {
 
         var units = unitRepo.findAll().stream()
                 .filter(u -> u.getStatus() == UnitStatus.AVAILABLE && u.isReadyForListing() && !u.isArchived())
@@ -73,15 +70,17 @@ public class UnitWorkflowController {
         return ResponseEntity.ok(units);
     }
 
-    @Operation(summary = "Submit a listing version for approval (AG01)")
+    @Operation(summary = "Submit a listing version for approval")
     @PreAuthorize("hasAnyRole('AGENT', 'LANDLORD', 'ADMIN')")
     @Transactional
     @PostMapping("/{unitId}/listing-versions")
     public ResponseEntity<?> submitListing(@PathVariable UUID unitId, @Valid @RequestBody SubmitListingRequest req, @AuthenticationPrincipal Jwt jwt) {
-        UUID actorId = authority.userId(jwt);
+        var actorId = authority.userId(jwt);
         var unit = unitRepo.findById(unitId).orElse(null);
-        if (unit == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
-        if (unit.isArchived()) return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Archived units cannot be listed."));
+        if (unit == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
+        if (unit.isArchived())
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Archived units cannot be listed."));
         if (!authority.hasPropertyAccess(actorId, authority.role(jwt), unit.getProperty())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Not assigned to this property."));
         }
@@ -108,9 +107,10 @@ public class UnitWorkflowController {
     @Transactional
     @PatchMapping("/listing-versions/{versionId}/decision")
     public ResponseEntity<?> decideListing(@PathVariable UUID versionId, @Valid @RequestBody ListingDecisionRequest req, @AuthenticationPrincipal Jwt jwt) {
-        UUID actorId = authority.userId(jwt);
+        var actorId = authority.userId(jwt);
         var lv = listingRepo.findById(versionId).orElse(null);
-        if (lv == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Listing version not found."));
+        if (lv == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Listing version not found."));
         if (!"SUBMITTED".equals(lv.getStatus())) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Listing version is already " + lv.getStatus()));
         }
@@ -141,15 +141,16 @@ public class UnitWorkflowController {
         return ResponseEntity.ok(lv);
     }
 
-    @Operation(summary = "Atomically lock and reserve an AVAILABLE unit with a timed hold (AD03 / QA04)")
+    @Operation(summary = "Atomically lock and reserve an AVAILABLE unit with a timed hold")
     @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD', 'AGENT')")
     @Transactional
     @PostMapping("/{id}/reserve")
     public ResponseEntity<?> reserveUnit(@PathVariable UUID id, @Valid @RequestBody ReserveRequest req, @AuthenticationPrincipal Jwt jwt) {
-        UUID actorId = authority.userId(jwt);
-        // Pessimistic write lock serializes concurrent reservation calls (QA04)
-        Unit unit = unitRepo.findByIdForUpdate(id).orElse(null);
-        if (unit == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
+        var actorId = authority.userId(jwt);
+        // Pessimistic write lock serializes concurrent reservation calls
+        var unit = unitRepo.findByIdForUpdate(id).orElse(null);
+        if (unit == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
         if (!authority.hasPropertyAccess(actorId, authority.role(jwt), unit.getProperty())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Out of property scope."));
         }
@@ -178,5 +179,15 @@ public class UnitWorkflowController {
 
         auditService.record("UNIT_HOLD", hold.getId(), "AVAILABLE", "RESERVED", actorId, authority.role(jwt), unit.getProperty().getId(), req.reason(), hold.getVersion());
         return ResponseEntity.status(HttpStatus.CREATED).body(hold);
+    }
+
+    public record SubmitListingRequest(@Positive long rentMinor, @PositiveOrZero long depositMinor,
+                                       @NotBlank String currency) {
+    }
+
+    public record ListingDecisionRequest(@NotBlank String decision, String reason) {
+    }
+
+    public record ReserveRequest(@NotNull UUID tenantId, @Future Instant expiresAt, String reason) {
     }
 }

@@ -43,13 +43,9 @@ public class MaintenanceRequestController {
 
     private final UserRepository userRepository;
 
-    @Operation(
-            summary = "Submit a maintenance request",
-            description = "Allows an authenticated TENANT with an OCCUPIED unit to report a maintenance issue."
-    )
+    @Operation(summary = "Submit a maintenance request", description = "Allows an authenticated TENANT with an OCCUPIED unit to report a maintenance issue.")
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Maintenance request created",
-                    content = @Content(schema = @Schema(implementation = MaintenanceRequestResponse.class))),
+            @ApiResponse(responseCode = "201", description = "Maintenance request created", content = @Content(schema = @Schema(implementation = MaintenanceRequestResponse.class))),
             @ApiResponse(responseCode = "400", description = "Unit is not occupied or has no assigned handler"),
             @ApiResponse(responseCode = "403", description = "Unit does not belong to this tenant"),
             @ApiResponse(responseCode = "404", description = "Unit not found")
@@ -117,7 +113,7 @@ public class MaintenanceRequestController {
 
         var userId = UUID.fromString(jwt.getSubject());
 
-        List<MaintenanceRequest> results = isAdmin(auth)
+        var results = isAdmin(auth)
                 ? maintenanceRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
                 : maintenanceRepository.findAllVisibleToUser(userId);
 
@@ -129,8 +125,7 @@ public class MaintenanceRequestController {
             description = "Allows the assigned Caretaker, Agent, Landlord, or ADMIN to move status through OPEN → IN_PROGRESS → RESOLVED → CLOSED."
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Maintenance request updated",
-                    content = @Content(schema = @Schema(implementation = MaintenanceRequestResponse.class))),
+            @ApiResponse(responseCode = "200", description = "Maintenance request updated", content = @Content(schema = @Schema(implementation = MaintenanceRequestResponse.class))),
             @ApiResponse(responseCode = "400", description = "Cannot update a CLOSED maintenance request"),
             @ApiResponse(responseCode = "403", description = "Forbidden"),
             @ApiResponse(responseCode = "404", description = "Maintenance request not found")
@@ -157,7 +152,7 @@ public class MaintenanceRequestController {
         }
 
         var property = entity.getUnit().getProperty();
-        boolean isAuthorized = isAdmin(auth)
+        var isAuthorized = isAdmin(auth)
                 || (property.getCaretaker() != null && property.getCaretaker().getId().equals(userId))
                 || (property.getAgent() != null && property.getAgent().getId().equals(userId))
                 || (property.getLandlord() != null && property.getLandlord().getId().equals(userId));

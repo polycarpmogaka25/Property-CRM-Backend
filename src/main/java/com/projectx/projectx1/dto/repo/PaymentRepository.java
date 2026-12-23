@@ -14,20 +14,16 @@ import java.util.UUID;
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
-    boolean existsByTransactionReferenceIgnoreCase(String transactionReference);
-
-    Optional<Payment> findByTransactionReference(String transactionReference);
-
     @Query("""
-        SELECT p FROM Payment p
-        JOIN FETCH p.unit u
-        JOIN FETCH u.property prop
-        JOIN FETCH p.tenant
-        WHERE p.tenant.id = :userId
-           OR prop.agent.id = :userId
-           OR prop.landlord.id = :userId
-        ORDER BY p.createdAt DESC
-    """)
+                SELECT p FROM Payment p
+                JOIN FETCH p.unit u
+                JOIN FETCH u.property prop
+                JOIN FETCH p.tenant
+                WHERE p.tenant.id = :userId
+                   OR prop.agent.id = :userId
+                   OR prop.landlord.id = :userId
+                ORDER BY p.createdAt DESC
+            """)
     List<Payment> findAllVisibleToUser(@Param("userId") UUID userId);
 
     Optional<Payment> findFirstByTenantIdAndUnitIdAndStatusOrderByPaidAtAsc(

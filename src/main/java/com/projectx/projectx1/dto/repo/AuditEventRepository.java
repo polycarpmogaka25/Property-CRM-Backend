@@ -8,5 +8,6 @@ import java.util.UUID;
 
 public interface AuditEventRepository extends JpaRepository<AuditEvent, UUID> {
     List<AuditEvent> findByRecordTypeAndRecordIdOrderByOccurredAtUtcDesc(String recordType, UUID recordId);
+
     List<AuditEvent> findByPropertyIdOrderByOccurredAtUtcDesc(UUID propertyId);
 }

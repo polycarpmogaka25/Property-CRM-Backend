@@ -2,6 +2,7 @@ package com.projectx.projectx1.dto.entity;
 
 import module java.base;
 import com.projectx.projectx1.dto.AuthProvider;
+import com.projectx.projectx1.dto.UserRole;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -33,7 +34,7 @@ public abstract class User implements UserDetails {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
-    @Column(nullable = true)
+    @Column
     private String passwordHash;
 
     @Column(nullable = false, length = 120)
@@ -46,7 +47,7 @@ public abstract class User implements UserDetails {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private com.projectx.projectx1.dto.UserRole role;
+    private UserRole role;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

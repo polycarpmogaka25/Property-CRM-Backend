@@ -53,34 +53,34 @@ public record RegisterRequest(
         @Size(max = 150, message = "Assigned property code must not exceed 150 characters")
         String assignedPropertyCode
 ) {
-        /**
-         * Compact constructor to normalize inputs before validation and persistence.
-         */
-        public RegisterRequest {
-                if (email != null) {
-                        email = email.trim().toLowerCase(Locale.ROOT);
-                }
-                if (fullName != null) {
-                        fullName = fullName.trim();
-                }
-                if (phoneNumber != null) {
-                        phoneNumber = phoneNumber.replaceAll("\\s+", "");
-                }
-                if (unitNumber != null) {
-                        unitNumber = unitNumber.trim();
-                }
-                if (assignedPropertyCode != null) {
-                        assignedPropertyCode = assignedPropertyCode.trim().toUpperCase(Locale.ROOT);
-                }
+    /**
+     * Compact constructor to normalize inputs before validation and persistence.
+     */
+    public RegisterRequest {
+        if (email != null) {
+            email = email.trim().toLowerCase(Locale.ROOT);
         }
+        if (fullName != null) {
+            fullName = fullName.trim();
+        }
+        if (phoneNumber != null) {
+            phoneNumber = phoneNumber.replaceAll("\\s+", "");
+        }
+        if (unitNumber != null) {
+            unitNumber = unitNumber.trim();
+        }
+        if (assignedPropertyCode != null) {
+            assignedPropertyCode = assignedPropertyCode.trim().toUpperCase(Locale.ROOT);
+        }
+    }
 
 
-        /**
-         * Prevents accidental password leakage in application logs.
-         */
-        @Override
-        public String toString() {
-                return "RegisterRequest[email=%s, password=[PROTECTED], fullName=%s, phoneNumber=%s, role=%s, unitNumber=%s, assignedPropertyCode=%s]"
-                        .formatted(email, fullName, phoneNumber, role, unitNumber, assignedPropertyCode);
-        }
+    /**
+     * Prevents accidental password leakage in application logs.
+     */
+    @Override
+    public String toString() {
+        return "RegisterRequest[email=%s, password=[PROTECTED], fullName=%s, phoneNumber=%s, role=%s, unitNumber=%s, assignedPropertyCode=%s]"
+                .formatted(email, fullName, phoneNumber, role, unitNumber, assignedPropertyCode);
+    }
 }

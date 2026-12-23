@@ -2,7 +2,10 @@ package com.projectx.projectx1.dto.entity;
 
 import module java.base;
 import com.projectx.projectx1.dto.UserRole;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.DiscriminatorValue;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 

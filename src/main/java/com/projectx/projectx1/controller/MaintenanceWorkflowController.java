@@ -1,29 +1,27 @@
 package com.projectx.projectx1.controller;
 
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.Operation;
-import jakarta.transaction.Transactional;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
-import lombok.RequiredArgsConstructor;
 import com.projectx.projectx1.config.DeadlinePolicy;
 import com.projectx.projectx1.dto.UnitStatus;
 import com.projectx.projectx1.dto.entity.entity.MaintenanceTicket;
+import com.projectx.projectx1.dto.entity.entity.RepairQuote;
 import com.projectx.projectx1.dto.entity.entity.WorkOrder;
 import com.projectx.projectx1.dto.repo.MaintenanceTicketRepository;
 import com.projectx.projectx1.dto.repo.RepairQuoteRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.dto.repo.WorkOrderRepository;
-import com.projectx.projectx1.dto.entity.entity.RepairQuote;
-import com.projectx.projectx1.service.AuthorityService;
 import com.projectx.projectx1.service.AuditService;
+import com.projectx.projectx1.service.AuthorityService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
@@ -40,26 +38,26 @@ import java.util.UUID;
 public class MaintenanceWorkflowController {
 
     private final MaintenanceTicketRepository tickets;
-    private final WorkOrderRepository workOrders;
-    private final RepairQuoteRepository quotes;
-    private final UnitRepository units;
-    private final AuthorityService authority;
-    private final AuditService audit;
 
-    public record CreateTicketRequest(@NotNull UUID unitId, @NotBlank String category, @NotBlank String priority, @NotBlank String description, String photoUrls, String accessWindow) {}
-    public record SubmitQuoteRequest(@NotBlank String supplier, @Positive long totalMinor, @NotBlank String payer, @NotNull @Future Instant validUntil, boolean tenantConsented) {}
-    public record QuoteDecisionRequest(@NotBlank String decision, String reason) {}
-    public record CompleteWorkOrderRequest(@PositiveOrZero long actualCostMinor, @NotBlank String evidenceUrls) {}
-    public record VerifyRequest(boolean passed, String closureReason, String notes) {}
+    private final WorkOrderRepository workOrders;
+
+    private final RepairQuoteRepository quotes;
+
+    private final UnitRepository units;
+
+    private final AuthorityService authority;
+
+    private final AuditService audit;
 
     @Operation(summary = "Report a fault on tenant's own OCCUPIED unit (auto-routes Caretaker → Agent → Landlord)")
     @PreAuthorize("hasRole('TENANT')")
     @Transactional
     @PostMapping
     public ResponseEntity<?> create(@Valid @RequestBody CreateTicketRequest req, @AuthenticationPrincipal Jwt jwt) {
-        UUID tenantId = authority.userId(jwt);
+        var tenantId = authority.userId(jwt);
         var unit = units.findById(req.unitId()).orElse(null);
-        if (unit == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
+        if (unit == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
         if (unit.getStatus() != UnitStatus.OCCUPIED || !Objects.equals(unit.getReservedByTenantId(), tenantId)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "You can only report faults for your OCCUPIED unit."));
         }
@@ -67,10 +65,11 @@ public class MaintenanceWorkflowController {
         var prop = unit.getProperty();
         var assignee = prop.getCaretaker() != null ? prop.getCaretaker()
                 : (prop.getAgent() != null ? prop.getAgent() : prop.getLandlord());
-        if (assignee == null) return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "No assigned responder on this property."));
+        if (assignee == null)
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "No assigned responder on this property."));
 
-        String prio = req.priority().trim().toUpperCase(Locale.ROOT);
-        Instant due = "EMERGENCY".equals(prio) ? Instant.now().plus(Duration.ofHours(1)) : Instant.now().plus(DeadlinePolicy.REPAIR_ACK_ESCALATION);
+        var prio = req.priority().trim().toUpperCase(Locale.ROOT);
+        var due = "EMERGENCY".equals(prio) ? Instant.now().plus(Duration.ofHours(1)) : Instant.now().plus(DeadlinePolicy.REPAIR_ACK_ESCALATION);
 
         var saved = tickets.save(MaintenanceTicket.builder()
                 .unitId(unit.getId()).propertyId(prop.getId()).tenantId(tenantId).assignedTo(assignee.getId())
@@ -90,7 +89,8 @@ public class MaintenanceWorkflowController {
         UUID actorId = authority.userId(jwt);
         var t = tickets.findById(id).orElse(null);
         if (t == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ticket not found."));
-        if ("CLOSED".equals(t.getStatus())) return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Ticket is CLOSED."));
+        if ("CLOSED".equals(t.getStatus()))
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Ticket is CLOSED."));
 
         var wo = workOrders.save(WorkOrder.builder().ticketId(t.getId()).technicianId(actorId).status("OPEN").createdAt(Instant.now()).build());
         t.setStatus("IN_PROGRESS");
@@ -106,7 +106,8 @@ public class MaintenanceWorkflowController {
     public ResponseEntity<?> submitQuote(@PathVariable UUID id, @Valid @RequestBody SubmitQuoteRequest req, @AuthenticationPrincipal Jwt jwt) {
         var t = tickets.findById(id).orElse(null);
         if (t == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ticket not found."));
-        if ("CLOSED".equals(t.getStatus())) return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Ticket is CLOSED."));
+        if ("CLOSED".equals(t.getStatus()))
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Ticket is CLOSED."));
 
         var q = quotes.save(RepairQuote.builder()
                 .ticketId(id).submittedBy(authority.userId(jwt))
@@ -116,15 +117,17 @@ public class MaintenanceWorkflowController {
         return ResponseEntity.status(HttpStatus.CREATED).body(q);
     }
 
-    @Operation(summary = "Approve or reject repair quote — blocks self-approval and enforces ceiling (AD08 / QA09)")
+    @Operation(summary = "Approve or reject repair quote — blocks self-approval and enforces ceiling")
     @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD')")
     @Transactional
     @PatchMapping("/quotes/{quoteId}/decision")
     public ResponseEntity<?> decideQuote(@PathVariable UUID quoteId, @Valid @RequestBody QuoteDecisionRequest req, @AuthenticationPrincipal Jwt jwt) {
-        UUID actorId = authority.userId(jwt);
+        var actorId = authority.userId(jwt);
         var q = quotes.findById(quoteId).orElse(null);
-        if (q == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Quote not found."));
-        if (!"PENDING".equals(q.getStatus())) return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Quote is already " + q.getStatus()));
+        if (q == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Quote not found."));
+        if (!"PENDING".equals(q.getStatus()))
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Quote is already " + q.getStatus()));
         if (q.getValidUntil().isBefore(Instant.now())) {
             q.setStatus("EXPIRED");
             quotes.save(q);
@@ -155,7 +158,8 @@ public class MaintenanceWorkflowController {
     @PatchMapping("/work-orders/{woId}/complete")
     public ResponseEntity<?> completeWorkOrder(@PathVariable UUID woId, @Valid @RequestBody CompleteWorkOrderRequest req, @AuthenticationPrincipal Jwt jwt) {
         var wo = workOrders.findById(woId).orElse(null);
-        if (wo == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "WorkOrder not found."));
+        if (wo == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "WorkOrder not found."));
         wo.setActualCostMinor(req.actualCostMinor());
         wo.setEvidenceUrls(req.evidenceUrls());
         wo.setStatus("COMPLETED");
@@ -191,8 +195,10 @@ public class MaintenanceWorkflowController {
         UUID actorId = authority.userId(jwt);
         var t = tickets.findById(id).orElse(null);
         if (t == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ticket not found."));
-        if ("CLOSED".equals(t.getStatus())) return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "CLOSED tickets are immutable."));
-        if (!"RESOLVED".equals(t.getStatus())) return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Only RESOLVED tickets can be verified."));
+        if ("CLOSED".equals(t.getStatus()))
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "CLOSED tickets are immutable."));
+        if (!"RESOLVED".equals(t.getStatus()))
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Only RESOLVED tickets can be verified."));
 
         if (!req.passed()) {
             t.setStatus("IN_PROGRESS");
@@ -227,5 +233,22 @@ public class MaintenanceWorkflowController {
                 .description(body.getOrDefault("description", "Issue recurred")).status("OPEN")
                 .dueAt(Instant.now().plus(DeadlinePolicy.REPAIR_ACK_ESCALATION)).createdAt(Instant.now()).build());
         return ResponseEntity.status(HttpStatus.CREATED).body(linked);
+    }
+
+    public record CreateTicketRequest(@NotNull UUID unitId, @NotBlank String category, @NotBlank String priority,
+                                      @NotBlank String description, String photoUrls, String accessWindow) {
+    }
+
+    public record SubmitQuoteRequest(@NotBlank String supplier, @Positive long totalMinor, @NotBlank String payer,
+                                     @NotNull @Future Instant validUntil, boolean tenantConsented) {
+    }
+
+    public record QuoteDecisionRequest(@NotBlank String decision, String reason) {
+    }
+
+    public record CompleteWorkOrderRequest(@PositiveOrZero long actualCostMinor, @NotBlank String evidenceUrls) {
+    }
+
+    public record VerifyRequest(boolean passed, String closureReason, String notes) {
     }
 }

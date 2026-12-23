@@ -15,7 +15,8 @@ public final class DeadlinePolicy {
     public static final Duration REPAIR_VERIFY_ESCALATION = Duration.ofHours(48);
     public static final int NOTICE_DAYS_THRESHOLD = 30;
 
-    private DeadlinePolicy() {}
+    private DeadlinePolicy() {
+    }
 
     public static Instant viewingConfirmationDeadline(Instant now, Instant scheduledAt) {
         Instant by24h = now.plus(VIEWING_CONFIRM_WINDOW);

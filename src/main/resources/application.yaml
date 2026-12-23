@@ -3,7 +3,7 @@ spring:
     name: project-x1
 
   datasource:
-    url: jdbc:mysql://localhost:3306/project_x1?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
+    url: jdbc:mysql://localhost:3307/project_x1?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
     username: root
     password: ""
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -37,4 +37,4 @@ mpesa:
   consumer-secret: ${MPESA_SECRET:GO1HVqoeA3FAOGrH}
   shortcode: ${MPESA_SHORTCODE:174379}
   passkey: ${MPESA_PASSKEY:bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919}
-  callback-url: ${MPESA_CALLBACK:https://www.mpesa_callback.co.ke/mpesa/callback}
+  callback-url: ${MPESA_CALLBACK:https://unblock-showman-baked.ngrok-free.dev/mpesa/callback}

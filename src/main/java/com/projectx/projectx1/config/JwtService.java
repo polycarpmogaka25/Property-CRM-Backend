@@ -20,7 +20,9 @@ import java.util.UUID;
 public class JwtService {
 
     private final JwtEncoder jwtEncoder;
+
     private final String issuer;
+
     private final Duration expiry;
 
     public JwtService(
@@ -29,13 +31,11 @@ public class JwtService {
             @Value("${jwt.expiry-minutes:60}") long expiryMinutes) {
 
         if (expiryMinutes <= 0) {
-            throw new IllegalArgumentException(
-                    "JWT expiryMinutes must be greater than zero");
+            throw new IllegalArgumentException("JWT expiryMinutes must be greater than zero");
         }
 
         if (issuer == null || issuer.isBlank()) {
-            throw new IllegalArgumentException(
-                    "JWT issuer must not be empty");
+            throw new IllegalArgumentException("JWT issuer must not be empty");
         }
 
         this.jwtEncoder = Objects.requireNonNull(jwtEncoder);
@@ -43,8 +43,7 @@ public class JwtService {
         this.expiry = Duration.ofMinutes(expiryMinutes);
     }
 
-    public AuthResponse generateToken(
-            UUID userId, String email, UserRole role) {
+    public AuthResponse generateToken(UUID userId, String email, UserRole role) {
 
         Objects.requireNonNull(userId, "User ID is required");
         Objects.requireNonNull(email, "Email is required");
@@ -66,9 +65,7 @@ public class JwtService {
         var header = JwsHeader.with(MacAlgorithm.HS256)
                 .build();
 
-        var token = jwtEncoder.encode(
-                JwtEncoderParameters.from(header, claims)
-        ).getTokenValue();
+        var token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
 
         return new AuthResponse(token, expiresAt, role);
     }

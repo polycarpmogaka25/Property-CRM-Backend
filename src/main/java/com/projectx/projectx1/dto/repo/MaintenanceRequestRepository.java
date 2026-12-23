@@ -14,13 +14,13 @@ import java.util.UUID;
 public interface MaintenanceRequestRepository extends JpaRepository<MaintenanceRequest, UUID> {
 
     @Query("""
-        SELECT m FROM MaintenanceRequest m
-        WHERE m.tenant.id = :userId
-           OR m.unit.property.caretaker.id = :userId
-           OR m.unit.property.agent.id = :userId
-           OR m.unit.property.landlord.id = :userId
-        ORDER BY m.createdAt DESC
-    """)
+                SELECT m FROM MaintenanceRequest m
+                WHERE m.tenant.id = :userId
+                   OR m.unit.property.caretaker.id = :userId
+                   OR m.unit.property.agent.id = :userId
+                   OR m.unit.property.landlord.id = :userId
+                ORDER BY m.createdAt DESC
+            """)
     List<MaintenanceRequest> findAllVisibleToUser(@Param("userId") UUID userId);
 
     List<MaintenanceRequest> findAllByUnitIdAndStatusNot(UUID unitId, MaintenanceStatus status);

@@ -1,13 +1,13 @@
 package com.projectx.projectx1.service;
 
 import com.projectx.projectx1.dto.UserRole;
-import com.projectx.projectx1.dto.entity.entity.StaffAssignment;
 import com.projectx.projectx1.dto.entity.Property;
+import com.projectx.projectx1.dto.entity.entity.StaffAssignment;
 import com.projectx.projectx1.dto.repo.StaffAssignmentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
-import org.springframework.stereotype.Service;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -16,6 +16,7 @@ import java.util.UUID;
 @Service("authorityService")
 @RequiredArgsConstructor
 public class AuthorityService {
+
     private final StaffAssignmentRepository assignments;
 
     public UUID userId(Jwt jwt) {
@@ -45,7 +46,9 @@ public class AuthorityService {
                 .isPresent();
     }
 
-    /** Requires scope + financial authority + amount ceiling + actor != initiator (no self-approval). */
+    /**
+     * Requires scope + financial authority + amount ceiling + actor != initiator (no self-approval).
+     */
     public boolean canApproveAmount(UUID actorId, UserRole role, Property property,
                                     long amountMinor, UUID initiatorId) {
         if (actorId.equals(initiatorId)) return false; // Segregation of duties
@@ -56,8 +59,8 @@ public class AuthorityService {
                 .filter(a -> a.getApprovalLimitMinor() >= amountMinor)
                 .isPresent()
                 || (role == UserRole.ADMIN && assignments.findFirstByUserIdAndPropertyIdAndActiveTrue(actorId, property.getId())
-                    .filter(a -> a.isFinancialAuthority() && a.getApprovalLimitMinor() >= amountMinor && a.getExpiresAt().isAfter(Instant.now()))
-                    .isPresent());
+                .filter(a -> a.isFinancialAuthority() && a.getApprovalLimitMinor() >= amountMinor && a.getExpiresAt().isAfter(Instant.now()))
+                .isPresent());
     }
 
     public boolean canCompleteDeparture(UUID actorId, UserRole role, Property property) {
@@ -70,7 +73,8 @@ public class AuthorityService {
     }
 
     public boolean canActIndependently(UUID actorId, UUID originalActorId, Property property) {
-        if (actorId.equals(originalActorId)) return false;
+        if (actorId.equals(originalActorId))
+            return false;
         return (property.getLandlord() != null && property.getLandlord().getId().equals(actorId))
                 || hasActiveAssignment(actorId, property.getId());
     }

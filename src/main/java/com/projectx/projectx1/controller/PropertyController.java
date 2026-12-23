@@ -12,14 +12,7 @@ import com.projectx.projectx1.dto.repo.UserRepository;
 import com.projectx.projectx1.service.AuditService;
 import com.projectx.projectx1.service.AuthorityService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.PositiveOrZero;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,21 +20,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api/properties")
@@ -55,50 +37,6 @@ public class PropertyController {
     private final UserRepository users;
     private final AuthorityService authority;
     private final AuditService audit;
-
-    public record UnitRequest(
-            @NotBlank @Size(max = 40) String unitNumber,
-            @NotNull UnitType unitType,
-            @Positive @Max(MAX_MINOR_AMOUNT) long rentMinor,
-            @PositiveOrZero @Max(MAX_MINOR_AMOUNT) long depositMinor,
-            @Pattern(regexp = "^[A-Za-z]{3}$") String currency,
-            Boolean readyForListing
-    ) {}
-
-    public record CreatePropertyRequest(
-            @Size(max = 30) String propertyCode,
-            @NotBlank @Size(max = 150) String name,
-            @NotBlank @Size(max = 200) String location,
-            @Size(max = 10000) String description,
-            @Pattern(regexp = "^\\+[1-9]\\d{6,14}$") String emergencyPhone,
-            UUID landlordId,
-            @NotEmpty List<@Valid UnitRequest> units
-    ) {}
-
-    public record PropertyResponse(
-            UUID id,
-            String propertyCode,
-            String name,
-            String location,
-            UUID landlordId,
-            UUID agentId,
-            UUID caretakerId,
-            String emergencyPhone,
-            List<UnitResponse> units
-    ) {}
-
-    public record UnitResponse(
-            UUID id,
-            UUID propertyId,
-            String unitNumber,
-            UnitType unitType,
-            long rentMinor,
-            long depositMinor,
-            String currency,
-            UnitStatus status,
-            boolean readyForListing,
-            boolean archived
-    ) {}
 
     @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD')")
     @Transactional
@@ -195,9 +133,9 @@ public class PropertyController {
     public ResponseEntity<?> getUnits(
             @PathVariable UUID propertyId,
             @AuthenticationPrincipal Jwt jwt) {
-        UUID actorId = authority.userId(jwt);
-        UserRole actorRole = authority.role(jwt);
-        Property property = properties.findById(propertyId).orElse(null);
+        var actorId = authority.userId(jwt);
+        var actorRole = authority.role(jwt);
+        var property = properties.findById(propertyId).orElse(null);
         if (property == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Property not found."));
         }
@@ -209,7 +147,7 @@ public class PropertyController {
     }
 
     private Unit toUnit(Property property, UnitRequest request) {
-        Unit unit = Unit.builder()
+        return Unit.builder()
                 .property(property)
                 .unitNumber(request.unitNumber().trim().toUpperCase(Locale.ROOT))
                 .unitType(request.unitType())
@@ -220,7 +158,6 @@ public class PropertyController {
                 .readyForListing(Boolean.TRUE.equals(request.readyForListing()))
                 .archived(false)
                 .build();
-        return unit;
     }
 
     private PropertyResponse toResponse(Property property) {
@@ -254,13 +191,61 @@ public class PropertyController {
     }
 
     private String findDuplicateUnitNumber(List<UnitRequest> requests) {
-        Set<String> seen = new HashSet<>();
-        for (UnitRequest request : requests) {
-            String normalized = request.unitNumber().trim().toUpperCase(Locale.ROOT);
+        var seen = new HashSet<String>();
+        for (var request : requests) {
+            var normalized = request.unitNumber().trim().toUpperCase(Locale.ROOT);
             if (!seen.add(normalized)) {
                 return normalized;
             }
         }
         return null;
+    }
+
+    public record UnitRequest(
+            @NotBlank @Size(max = 40) String unitNumber,
+            @NotNull UnitType unitType,
+            @Positive @Max(MAX_MINOR_AMOUNT) long rentMinor,
+            @PositiveOrZero @Max(MAX_MINOR_AMOUNT) long depositMinor,
+            @Pattern(regexp = "^[A-Za-z]{3}$") String currency,
+            Boolean readyForListing
+    ) {
+    }
+
+    public record CreatePropertyRequest(
+            @Size(max = 30) String propertyCode,
+            @NotBlank @Size(max = 150) String name,
+            @NotBlank @Size(max = 200) String location,
+            @Size(max = 10000) String description,
+            @Pattern(regexp = "^\\+[1-9]\\d{6,14}$") String emergencyPhone,
+            UUID landlordId,
+            @NotEmpty List<@Valid UnitRequest> units
+    ) {
+    }
+
+    public record PropertyResponse(
+            UUID id,
+            String propertyCode,
+            String name,
+            String location,
+            UUID landlordId,
+            UUID agentId,
+            UUID caretakerId,
+            String emergencyPhone,
+            List<UnitResponse> units
+    ) {
+    }
+
+    public record UnitResponse(
+            UUID id,
+            UUID propertyId,
+            String unitNumber,
+            UnitType unitType,
+            long rentMinor,
+            long depositMinor,
+            String currency,
+            UnitStatus status,
+            boolean readyForListing,
+            boolean archived
+    ) {
     }
 }

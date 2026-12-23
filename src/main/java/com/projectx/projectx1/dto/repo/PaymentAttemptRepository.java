@@ -1,9 +1,7 @@
 package com.projectx.projectx1.dto.repo;
 
-import jakarta.persistence.LockModeType;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
@@ -13,8 +11,11 @@ import java.util.UUID;
 
 public interface PaymentAttemptRepository extends JpaRepository<PaymentAttempt, UUID> {
     Optional<PaymentAttempt> findByIdempotencyKey(String key);
+
     Optional<PaymentAttempt> findByMpesaReceiptNumber(String receipt);
+
     List<PaymentAttempt> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
+
     List<PaymentAttempt> findByStatusAndCreatedAtBefore(String status, Instant cutoff);
 
     @Query(value = "SELECT * FROM payment_attempts WHERE checkout_request_id = :cid FOR UPDATE", nativeQuery = true)

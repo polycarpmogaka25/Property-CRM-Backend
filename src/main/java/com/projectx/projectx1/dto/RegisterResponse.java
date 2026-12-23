@@ -10,4 +10,5 @@ public record RegisterResponse(
         String email,
         String fullName,
         UserRole role
-) {}
+) {
+}

@@ -1,27 +1,18 @@
 package com.projectx.projectx1;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.web.servlet.MockMvc;
 import com.projectx.projectx1.config.JwtService;
 import com.projectx.projectx1.dto.AuthProvider;
 import com.projectx.projectx1.dto.UnitType;
 import com.projectx.projectx1.dto.UserRole;
-import com.projectx.projectx1.dto.entity.Admin;
-import com.projectx.projectx1.dto.entity.Agent;
-import com.projectx.projectx1.dto.entity.Caretaker;
-import com.projectx.projectx1.dto.entity.Landlord;
-import com.projectx.projectx1.dto.entity.Property;
-import com.projectx.projectx1.dto.entity.Tenant;
-import com.projectx.projectx1.dto.repo.AuditEventRepository;
-import com.projectx.projectx1.dto.repo.PropertyRepository;
-import com.projectx.projectx1.dto.repo.StaffAssignmentRepository;
-import com.projectx.projectx1.dto.repo.UnitRepository;
-import com.projectx.projectx1.dto.repo.UserRepository;
+import com.projectx.projectx1.dto.entity.*;
+import com.projectx.projectx1.dto.repo.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -30,27 +21,47 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 class ProjectX1ApplicationTests {
 
-    @Autowired MockMvc mvc;
-    @Autowired JwtService jwtService;
-    @Autowired UserRepository users;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired PropertyRepository properties;
-    @Autowired StaffAssignmentRepository assignments;
-    @Autowired UnitRepository units;
-    @Autowired AuditEventRepository auditEvents;
-    @Value("${app.seed.admin.email:admin@projectx.test}") String adminEmail;
-    @Value("${app.seed.admin.password}") String adminPassword;
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    JwtService jwtService;
+    @Autowired
+    UserRepository users;
+    @Autowired
+    PasswordEncoder passwordEncoder;
+    @Autowired
+    PropertyRepository properties;
+    @Autowired
+    StaffAssignmentRepository assignments;
+    @Autowired
+    UnitRepository units;
+    @Autowired
+    AuditEventRepository auditEvents;
+    @Value("${app.seed.admin.email:admin@projectx.test}")
+    String adminEmail;
+    @Value("${app.seed.admin.password}")
+    String adminPassword;
 
     @Test
     void contextLoads() {
+    }
+
+    @Test
+    void swaggerUiAndOpenApiEndpointsAreAvailable() throws Exception {
+        mvc.perform(get("/swagger-ui.html"))
+                .andExpect(status().is3xxRedirection());
+
+        mvc.perform(get("/swagger-ui/index.html"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk());
     }
 
     @Test

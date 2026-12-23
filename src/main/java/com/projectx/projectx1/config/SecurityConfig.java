@@ -23,15 +23,13 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
-
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
 
     private static final String HMAC_ALGORITHM = "HmacSHA256";
+
     private static final int MIN_SECRET_LENGTH_BYTES = 32;
 
     @Bean
@@ -54,10 +52,16 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST,
-                                "/api/users/register", "/api/users/login", "/api/users/google",
-                                "/api/invitations/accept", "/mpesa/callback").permitAll()
+                                "/api/users/register",
+                                "/api/users/login",
+                                "/api/users/google",
+                                "/api/invitations/accept",
+                                "/mpesa/callback").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/units/available").permitAll()
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
+                        .requestMatchers("/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/error").permitAll()
                         .anyRequest().denyAll()
                 )
                 .build();
@@ -104,7 +108,7 @@ public class SecurityConfig {
     }
 
     private SecretKey buildHmacKey(String secret) {
-        byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
+        var keyBytes = secret.getBytes(StandardCharsets.UTF_8);
         if (keyBytes.length < MIN_SECRET_LENGTH_BYTES) {
             throw new IllegalArgumentException("jwt.secret must be at least 32 bytes for HS256.");
         }

@@ -30,7 +30,7 @@ public class DataSeederConfig {
             try {
                 List<String> checks = jdbcTemplate.queryForList(
                         "SELECT constraint_name FROM information_schema.table_constraints " +
-                        "WHERE table_schema = DATABASE() AND table_name = 'users' AND constraint_type = 'CHECK'",
+                                "WHERE table_schema = DATABASE() AND table_name = 'users' AND constraint_type = 'CHECK'",
                         String.class);
                 for (String check : checks) {
                     jdbcTemplate.execute("ALTER TABLE users DROP CHECK `" + check.replace("`", "") + "`");

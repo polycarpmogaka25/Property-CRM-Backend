@@ -8,6 +8,7 @@ import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import com.projectx.projectx1.AuthContext;
 import com.projectx.projectx1.config.JwtService;
+import com.projectx.projectx1.domain.dto.RegisterRequest;
 import com.projectx.projectx1.dto.*;
 import com.projectx.projectx1.dto.entity.*;
 import com.projectx.projectx1.dto.repo.PaymentRepository;
@@ -26,7 +27,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -38,17 +38,12 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class UsersController {
 
-    private final JwtService jwtService;
-
-    private final UserRepository userRepository;
-
-    private final UnitRepository unitRepository;
-
-    private final PaymentRepository paymentRepository;
-
-    private final AuditService auditService;
-
     protected final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final UserRepository userRepository;
+    private final UnitRepository unitRepository;
+    private final PaymentRepository paymentRepository;
+    private final AuditService auditService;
 
     @SecurityRequirements
     @Operation(summary = "Google Sign-In / Registration", description = "Verifies a Google ID token. Logs in existing users or registers new users automatically, returning a JWT.")
@@ -185,20 +180,17 @@ public class UsersController {
             @ApiResponse(responseCode = "403", description = "Cannot self-register as ADMIN")
     })
     @PostMapping("/register")
-    public ResponseEntity<?> register( @Valid @RequestBody com.projectx.projectx1.domain.dto.RegisterRequest request) {
-        if (request.role() != UserRole.TENANT) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "Public registration is limited to TENANT accounts. Staff require an invitation."));
-        }
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
 
         if (userRepository.existsByEmailIgnoreCase(request.email())) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "Email is already registered."));
         }
         var email = request.email().trim().toLowerCase(Locale.ROOT);
-        String encodedPassword = passwordEncoder.encode(request.password());
 
-        User user = switch (request.role()) {
+        var encodedPassword = passwordEncoder.encode(request.password());
+
+        var user = switch (request.role()) {
             case AGENT -> Agent.builder()
                     .email(email)
                     .passwordHash(encodedPassword)
@@ -298,69 +290,6 @@ public class UsersController {
         return ResponseEntity.ok(result);
     }
 
-    // ADMIN only
-    @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping
-    public ResponseEntity<Map<String, String>> getAllUsers() {
-        return ResponseEntity.ok(Map.of(
-                "message", "Admin access granted: returning all users."
-        ));
-    }
-
-    // ADMIN, LANDLORD, or CARETAKER
-    @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD', 'CARETAKER')")
-    @GetMapping("/tenants")
-    public ResponseEntity<Map<String, String>> getTenants() {
-        return ResponseEntity.ok(Map.of(
-                "message", "Property management access granted: returning tenants."
-        ));
-    }
-
-    // ADMIN or LANDLORD only
-    @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD')")
-    @PostMapping("/caretakers")
-    public ResponseEntity<Map<String, String>> assignCaretaker() {
-        return ResponseEntity.ok(Map.of(
-                "message", "Landlord/Admin access granted: caretaker assigned."
-        ));
-    }
-
-    // TENANT only
-    @PreAuthorize("hasRole('TENANT')")
-    @GetMapping("/my-lease")
-    public ResponseEntity<Map<String, String>> getMyLease(
-            @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(Map.of(
-                "message", "Tenant access granted: lease for " + jwt.getSubject()
-        ));
-    }
-
-    // Only the property's OWN Landlord (or ADMIN) can assign staff
-    @PreAuthorize("@propertyAccess.isLandlordOfProperty(authentication, #propertyId)")
-    @PostMapping("/api/properties/{propertyId}/assign-staff")
-    public ResponseEntity<?> assignStaff(@PathVariable UUID propertyId, @Valid @RequestBody AssignStaffRequest request) {
-        return ResponseEntity.ok(Map.of(
-                "message", "Staff assigned successfully"
-        ));
-    }
-
-    // Only the Landlord, assigned Agent, or assigned Caretaker (or ADMIN) can manage units
-    @PreAuthorize("@propertyAccess.canAccessProperty(authentication, #propertyId)")
-    @GetMapping("/api/properties/{propertyId}/units")
-    public ResponseEntity<?> listUnits(@PathVariable UUID propertyId) {
-        return ResponseEntity.ok(Map.of(
-                "message", "Staff assigned successfully"
-        ));
-    }
-
-    // Shared visibility — only Tenant, assigned Agent, Landlord, or ADMIN
-    @PreAuthorize("@propertyAccess.canViewPayment(authentication, #paymentId)")
-    @GetMapping("/api/payments/{paymentId}")
-    public ResponseEntity<?> getPayment(@PathVariable UUID paymentId) {
-        return ResponseEntity.ok(Map.of(
-                "message", "Staff assigned successfully"
-        ));
-    }
 
     private CurrentUser extractCurrentUser(Jwt jwt) {
         var id = UUID.fromString(Objects.requireNonNull(jwt.getSubject()));

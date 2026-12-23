@@ -12,6 +12,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AuditService {
+
     private final AuditEventRepository repo;
 
     public void record(String recordType, UUID recordId, String priorState, String newState,

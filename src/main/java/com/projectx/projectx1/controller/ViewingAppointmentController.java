@@ -30,11 +30,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api/viewings")
@@ -44,13 +40,19 @@ public class ViewingAppointmentController {
 
     private static final Set<ViewingStatus> ACTIVE = EnumSet.of(
             ViewingStatus.PENDING, ViewingStatus.CONFIRMED, ViewingStatus.RESCHEDULED);
+
     private static final Duration SLOT_DURATION = Duration.ofMinutes(30);
 
     private final ViewingAppointmentRepository viewingRepository;
+
     private final PropertyRepository propertyRepository;
+
     private final UnitRepository unitRepository;
+
     private final UserRepository userRepository;
+
     private final AuthorityService authority;
+
     private final AuditService auditService;
 
     @Operation(summary = "Book a viewing appointment (Agent preferred, Caretaker fallback)")
@@ -58,8 +60,11 @@ public class ViewingAppointmentController {
     @Transactional
     @PostMapping
     public ResponseEntity<?> bookViewing(@Valid @RequestBody CreateViewingRequest request, @AuthenticationPrincipal Jwt jwt) {
+
         var tenantId = authority.userId(jwt);
+
         var user = userRepository.findById(tenantId).orElse(null);
+
         if (!(user instanceof Tenant tenant)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Valid tenant account required."));
         }
@@ -94,15 +99,15 @@ public class ViewingAppointmentController {
         }
 
         // Prevent overlapping host bookings in a 30-minute window
-        Instant startWindow = request.scheduledAt().minus(SLOT_DURATION);
-        Instant endWindow = request.scheduledAt().plus(SLOT_DURATION);
+        var startWindow = request.scheduledAt().minus(SLOT_DURATION);
+        var endWindow = request.scheduledAt().plus(SLOT_DURATION);
         if (viewingRepository.existsByHostIdAndStatusInAndScheduledAtBetween(
                 host.getId(), ACTIVE, startWindow, endWindow)) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "Assigned host already has an overlapping appointment."));
         }
 
-        Instant now = Instant.now();
+        var now = Instant.now();
         var appointment = ViewingAppointment.builder()
                 .property(property)
                 .unit(unit)
@@ -128,8 +133,8 @@ public class ViewingAppointmentController {
     @GetMapping
     public ResponseEntity<List<ViewingAppointmentResponse>> listMyViewings(
             @AuthenticationPrincipal Jwt jwt, Authentication auth) {
-        UUID userId = authority.userId(jwt);
-        List<ViewingAppointment> results = authority.isAdmin(auth)
+        var userId = authority.userId(jwt);
+        var results = authority.isAdmin(auth)
                 ? viewingRepository.findAll()
                 : viewingRepository.findAllVisibleToUser(userId);
         return ResponseEntity.ok(results.stream().map(ViewingAppointmentResponse::from).toList());
@@ -144,16 +149,16 @@ public class ViewingAppointmentController {
             @AuthenticationPrincipal Jwt jwt,
             Authentication auth) {
 
-        UUID userId = authority.userId(jwt);
-        ViewingAppointment appointment = viewingRepository.findById(id).orElse(null);
+        var userId = authority.userId(jwt);
+        var appointment = viewingRepository.findById(id).orElse(null);
         if (appointment == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Viewing appointment not found."));
         }
 
-        // 1. Check authorization FIRST to prevent state probing (QA01)
-        boolean admin = authority.isAdmin(auth);
-        boolean isTenantOwner = appointment.getTenant().getId().equals(userId);
-        boolean isHostOrLandlord = (appointment.getHost() != null && appointment.getHost().getId().equals(userId))
+        // Check authorization FIRST to prevent state probing
+        var admin = authority.isAdmin(auth);
+        var isTenantOwner = appointment.getTenant().getId().equals(userId);
+        var isHostOrLandlord = (appointment.getHost() != null && appointment.getHost().getId().equals(userId))
                 || (appointment.getProperty().getLandlord() != null
                 && appointment.getProperty().getLandlord().getId().equals(userId));
 
@@ -162,21 +167,21 @@ public class ViewingAppointmentController {
                     .body(Map.of("error", "You are not authorized to access this viewing."));
         }
 
-        // 2. Terminal-state guard
+        // Terminal-state guard
         if (appointment.getStatus().isTerminal()) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "Cannot modify a terminal viewing (" + appointment.getStatus() + ").",
                             "currentState", appointment.getStatus().name()));
         }
 
-        ViewingStatus target = request.status();
+        var target = request.status();
         if (target == ViewingStatus.PENDING) {
             return ResponseEntity.badRequest().body(Map.of("error", "Cannot revert a viewing back to PENDING."));
         }
 
-        // 3. Tenant permissions: CANCEL active OR accept a host-proposed reschedule
+        // Tenant permissions: CANCEL active OR accept a host-proposed reschedule
         if (isTenantOwner && !isHostOrLandlord && !admin) {
-            boolean acceptingProposal = appointment.getStatus() == ViewingStatus.RESCHEDULED
+            var acceptingProposal = appointment.getStatus() == ViewingStatus.RESCHEDULED
                     && appointment.getProposedAt() != null
                     && target == ViewingStatus.CONFIRMED;
             if (target != ViewingStatus.CANCELLED && !acceptingProposal) {
@@ -189,7 +194,7 @@ public class ViewingAppointmentController {
             }
         }
 
-        // 4. Host / Management validations
+        // Host / Management validations
         if (target == ViewingStatus.RESCHEDULED) {
             if (request.rescheduledAt() == null || !request.rescheduledAt().isAfter(Instant.now())) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Future rescheduledAt is required."));
@@ -213,7 +218,7 @@ public class ViewingAppointmentController {
             }
         }
 
-        String prior = appointment.getStatus().name();
+        var prior = appointment.getStatus().name();
         appointment.setStatus(target);
         appointment.setStatusReason(clean(request.notes()));
         appendNote(appointment, request.notes());
@@ -227,8 +232,9 @@ public class ViewingAppointmentController {
 
     private void appendNote(ViewingAppointment v, String note) {
         String c = clean(note);
-        if (c == null) return;
-        String merged = (v.getNotes() == null || v.getNotes().isBlank()) ? c : v.getNotes() + "\n" + c;
+        if (c == null)
+            return;
+        var merged = (v.getNotes() == null || v.getNotes().isBlank()) ? c : v.getNotes() + "\n" + c;
         v.setNotes(merged.length() > 1000 ? merged.substring(0, 1000) : merged);
     }
 
