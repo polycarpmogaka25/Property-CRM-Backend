@@ -1,0 +1,14 @@
+# Use this workspace to collaborate
+workspace:
+  id: b63c42db-d1e8-41a3-9b22-121febb278af
+
+localResources:
+  specs:
+    - ../postman/specs/Project X1 — Property Management API/index.json
+resourceNameMappings:
+  specs:
+    - ../postman/specs/Project X1 — Property Management API/index.json: Project X1 — Property Management API
+
+cloudResources:
+  collections:
+    ../postman/collections/Project X1 — Property Management API Copy: 1f9d0923-bd06-49a3-b281-eb214f2606d8
