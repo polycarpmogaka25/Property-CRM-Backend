@@ -28,6 +28,9 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
     @Query("SELECT u FROM Unit u WHERE u.reservedByTenant.id = :tenantId AND u.status = :status")
     List<Unit> findAllByReservedByTenantIdAndStatus(@Param("tenantId") UUID tenantId, @Param("status") UnitStatus status);
 
+    @Query("SELECT u FROM Unit u WHERE u.reservedByTenant.id = :tenantId")
+    List<Unit> findAllByReservedByTenantId(@Param("tenantId") UUID tenantId);
+
     // Count summary by property & status (useful for Landlord/Agent dashboards)
     long countByPropertyIdAndStatus(UUID propertyId, UnitStatus status);
 

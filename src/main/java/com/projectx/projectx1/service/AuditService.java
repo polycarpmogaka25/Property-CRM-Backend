@@ -17,11 +17,21 @@ public class AuditService {
 
     public void record(String recordType, UUID recordId, String priorState, String newState,
                        UUID actorId, UserRole role, UUID propertyId, String reason, Long version) {
+        recordChange(recordType, recordId, null, priorState, newState, null, null,
+                actorId, role, propertyId, reason, version);
+    }
+
+    public void recordChange(String recordType, UUID recordId, String action,
+                             String priorState, String newState, String beforeJson, String afterJson,
+                             UUID actorId, UserRole role, UUID propertyId, String reason, Long version) {
         repo.save(AuditEvent.builder()
                 .recordType(recordType)
                 .recordId(recordId)
+                .action(action)
                 .priorState(priorState)
                 .newState(newState)
+                .beforeJson(beforeJson)
+                .afterJson(afterJson)
                 .occurredAtUtc(Instant.now())
                 .actorId(actorId)
                 .actorRole(role)

@@ -20,6 +20,8 @@ public interface ViewingAppointmentRepository extends JpaRepository<ViewingAppoi
                 WHERE v.tenant.id = :userId
                    OR v.host.id = :userId
                    OR v.property.landlord.id = :userId
+                   OR v.property.agent.id = :userId
+                   OR v.property.caretaker.id = :userId
                 ORDER BY v.scheduledAt DESC
             """)
     List<ViewingAppointment> findAllVisibleToUser(@Param("userId") UUID userId);
@@ -27,4 +29,12 @@ public interface ViewingAppointmentRepository extends JpaRepository<ViewingAppoi
 
     boolean existsByHostIdAndStatusInAndScheduledAtBetween(
             UUID hostId, Collection<ViewingStatus> statuses, Instant start, Instant end);
+
+    boolean existsByPropertyIdAndStatusIn(UUID propertyId, Collection<ViewingStatus> statuses);
+
+    boolean existsByHostIdAndStatusIn(UUID hostId, Collection<ViewingStatus> statuses);
+
+    boolean existsByPropertyAgentIdAndStatusIn(UUID agentId, Collection<ViewingStatus> statuses);
+
+    boolean existsByPropertyCaretakerIdAndStatusIn(UUID caretakerId, Collection<ViewingStatus> statuses);
 }

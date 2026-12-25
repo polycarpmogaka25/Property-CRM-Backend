@@ -86,21 +86,6 @@ public class PaymentPostingService {
         attempts.save(a);
         audit.record("PAYMENT_ATTEMPT", a.getId(), prior, "COMPLETED", a.getTenantId(), null, a.getPropertyId(), source + " receipt=" + receipt, a.getVersion());
 
-        if ("MOVE_IN_DEPOSIT".equals(a.getPurpose())) {
-            unit.setMoveInChargesCleared(true);
-            units.save(unit);
-        } else if ("MOVE_IN_RENT".equals(a.getPurpose())) {
-            unit.setActiveLeaseRef("LEASE-" + unit.getId());
-            units.save(unit);
-        }
-
-        // Move-in conversion ONLY when mandatory charges AND verified signed lease exist
-        if (moveInPurpose && unit != null && unit.isMoveInChargesCleared() && unit.getActiveLeaseRef() != null) {
-            unit.setStatus(UnitStatus.OCCUPIED);
-            unit.setReservedUntil(null);
-            units.save(unit);
-            audit.record("UNIT", unit.getId(), "RESERVED", "OCCUPIED", a.getTenantId(), null, a.getPropertyId(), "Move-in verified", unit.getVersion());
-        }
     }
 
     private void quarantine(PaymentAttempt a, String receipt, Long amountMinor, String issueType) {

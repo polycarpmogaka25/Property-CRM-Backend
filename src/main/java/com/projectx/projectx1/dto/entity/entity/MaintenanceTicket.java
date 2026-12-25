@@ -33,6 +33,11 @@ public class MaintenanceTicket {
     private String category;
     @Column(nullable = false, length = 20)
     private String priority; // EMERGENCY, HIGH, NORMAL, LOW
+    @Column(name = "cost_bearer", length = 15)
+    private String costBearer; // LANDLORD, TENANT, SHARED
+    @Column(length = 15)
+    private String urgency; // STANDARD, EMERGENCY
+    private UUID physicalVerifiedBy;
     @Column(nullable = false, length = 1000)
     private String description;
     private String photoUrls;

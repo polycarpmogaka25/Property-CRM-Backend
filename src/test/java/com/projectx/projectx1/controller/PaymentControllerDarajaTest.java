@@ -11,10 +11,13 @@ import com.projectx.projectx1.service.AuthorityService;
 import com.projectx.projectx1.utils.Daraja;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,7 +32,10 @@ class PaymentControllerDarajaTest {
         var authority = mock(AuthorityService.class);
         var audit = mock(AuditService.class);
         var daraja = mock(Daraja.class);
-        var controller = new PaymentController(attempts, units, authority, audit, daraja);
+        var transactionManager = mock(PlatformTransactionManager.class);
+        when(transactionManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
+        var controller = new PaymentController(attempts, units, authority, audit, daraja, transactionManager);
+        var storedAttempt = new AtomicReference<PaymentAttempt>();
 
         var tenantId = UUID.randomUUID();
         var unitId = UUID.randomUUID();
@@ -45,13 +51,18 @@ class PaymentControllerDarajaTest {
         when(units.findById(unitId)).thenReturn(Optional.of(unit));
         when(unit.getId()).thenReturn(unitId);
         when(unit.getProperty()).thenReturn(property);
+        when(unit.getReservedByTenantId()).thenReturn(tenantId);
         when(property.getId()).thenReturn(propertyId);
-        when(attempts.save(any(PaymentAttempt.class))).thenAnswer(invocation -> {
+        when(attempts.saveAndFlush(any(PaymentAttempt.class))).thenAnswer(invocation -> {
             var attempt = invocation.<PaymentAttempt>getArgument(0);
             attempt.setId(paymentId);
+            storedAttempt.set(attempt);
             return attempt;
         });
-        when(daraja.push("254712345678", 125, "PAY" + paymentId.toString().replace("-", "").substring(0, 9)))
+        when(attempts.findById(paymentId)).thenAnswer(_ -> Optional.ofNullable(storedAttempt.get()));
+        when(attempts.save(any(PaymentAttempt.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        String ref = "PAY" + paymentId.toString().replace("-", "").substring(0, 9);
+        when(daraja.push("254712345678", 125, ref))
                 .thenReturn(Map.of(
                         "ResponseCode", "0",
                         "ResponseDescription", "Success",
@@ -69,6 +80,6 @@ class PaymentControllerDarajaTest {
 
         assertEquals(202, result.getStatusCode().value());
         assertEquals("ws_CO_provider_id", ((PaymentAttempt) result.getBody()).getCheckoutRequestId());
-        verify(daraja).push("254712345678", 125, "PAY" + paymentId.toString().replace("-", "").substring(0, 9));
+        verify(daraja).push("254712345678", 125, ref);
     }
 }

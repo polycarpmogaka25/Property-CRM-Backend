@@ -45,6 +45,12 @@ public class ViewingAppointment {
     @JoinColumn(name = "host_user_id", nullable = false)
     private User host;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "approved_by")
+    private User approvedBy;
+
+    private Instant approvedAt;
+
     @Column(nullable = false)
     private Instant scheduledAt;
 

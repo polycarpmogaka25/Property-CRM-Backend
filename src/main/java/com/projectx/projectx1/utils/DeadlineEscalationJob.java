@@ -2,6 +2,7 @@ package com.projectx.projectx1.utils;
 
 import com.projectx.projectx1.config.DeadlinePolicy;
 import com.projectx.projectx1.dto.UnitStatus;
+import com.projectx.projectx1.dto.LeaseStatus;
 import com.projectx.projectx1.dto.ViewingStatus;
 import com.projectx.projectx1.dto.entity.entity.ReconciliationCase;
 import com.projectx.projectx1.dto.repo.*;
@@ -22,6 +23,7 @@ class DeadlineEscalationJob {
 
     private final ViewingAppointmentRepository viewings;
     private final UnitHoldRepository holds;
+    private final LeaseRepository leases;
     private final UnitRepository units;
     private final PaymentAttemptRepository attempts;
     private final ReconciliationCaseRepository reconCases;
@@ -46,6 +48,14 @@ class DeadlineEscalationJob {
 
         // Release expired unpaid holds without touching occupied units
         for (var h : holds.findByStatusInAndExpiresAtBefore(Set.of("ACTIVE", "AWAITING_PAYMENT"), now)) {
+            if (attempts.existsByUnitIdAndTenantIdAndStatusIn(
+                    h.getUnitId(), h.getTenantId(), Set.of("INITIATED", "PENDING", "VERIFYING"))) {
+                continue;
+            }
+            if (leases.existsByUnitIdAndTenantIdAndStatusAndSignedOfferAtIsNotNull(
+                    h.getUnitId(), h.getTenantId(), LeaseStatus.AWAITING_START)) {
+                continue;
+            }
             h.setStatus("EXPIRED");
             h.setReleaseReason("Hold expired");
             holds.save(h);
@@ -58,6 +68,15 @@ class DeadlineEscalationJob {
                 }
             });
             audit.record("UNIT_HOLD", h.getId(), "ACTIVE", "EXPIRED", null, null, h.getPropertyId(), "Expired hold released", h.getVersion());
+        }
+
+        for (var lease : leases.findByStatusAndOfferExpiresAtBeforeAndSignedOfferAtIsNull(
+                LeaseStatus.AWAITING_START, now)) {
+            lease.setStatus(LeaseStatus.CANCELLED);
+            leases.save(lease);
+            audit.record("LEASE", lease.getId(), LeaseStatus.AWAITING_START.name(),
+                    LeaseStatus.CANCELLED.name(), null, null, lease.getPropertyId(),
+                    "Unsigned offer expired", lease.getVersion());
         }
 
         // Escalate uncertain M-Pesa attempts > 15 minutes into Reconciliation (never infer failure)

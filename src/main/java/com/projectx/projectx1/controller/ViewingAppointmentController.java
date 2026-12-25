@@ -142,6 +142,7 @@ public class ViewingAppointmentController {
     }
 
     @Operation(summary = "Update viewing status, propose reschedule, or record no-show")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD', 'AGENT', 'CARETAKER', 'TENANT')")
     @Transactional
     @PatchMapping("/{id}/status")
     public ResponseEntity<?> updateStatus(@PathVariable UUID id, @Valid @RequestBody UpdateViewingStatusRequest request, @AuthenticationPrincipal Jwt jwt, Authentication auth) {
@@ -156,9 +157,12 @@ public class ViewingAppointmentController {
         var admin = authority.isAdmin(auth);
 
         var isTenantOwner = appointment.getTenant().getId().equals(userId);
+        var actorRole = authority.role(jwt);
+        var canApprove = authority.canApproveViewing(userId, actorRole, appointment.getProperty());
         var isHostOrLandlord = (appointment.getHost() != null && appointment.getHost().getId().equals(userId))
                 || (appointment.getProperty().getLandlord() != null
-                && appointment.getProperty().getLandlord().getId().equals(userId));
+                && appointment.getProperty().getLandlord().getId().equals(userId))
+                || canApprove;
 
         if (!admin && !isTenantOwner && !isHostOrLandlord) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -176,6 +180,14 @@ public class ViewingAppointmentController {
 
         if (target == ViewingStatus.PENDING) {
             return ResponseEntity.badRequest().body(Map.of("error", "Cannot revert a viewing back to PENDING."));
+        }
+        var tenantAcceptingReschedule = isTenantOwner
+                && appointment.getStatus() == ViewingStatus.RESCHEDULED
+                && appointment.getProposedAt() != null
+                && target == ViewingStatus.CONFIRMED;
+        if (target == ViewingStatus.CONFIRMED && !tenantAcceptingReschedule && !canApprove) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "You are not authorized to approve viewings for this property."));
         }
 
         // Tenant permissions: CANCEL active OR accept a host-proposed reschedule
@@ -219,6 +231,10 @@ public class ViewingAppointmentController {
 
         var prior = appointment.getStatus().name();
         appointment.setStatus(target);
+        if (target == ViewingStatus.CONFIRMED && !tenantAcceptingReschedule) {
+            appointment.setApprovedBy(userRepository.findById(userId).orElseThrow());
+            appointment.setApprovedAt(Instant.now());
+        }
         appointment.setStatusReason(clean(request.notes()));
         appendNote(appointment, request.notes());
 

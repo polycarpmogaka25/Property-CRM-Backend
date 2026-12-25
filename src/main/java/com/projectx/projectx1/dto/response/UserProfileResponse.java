@@ -9,6 +9,7 @@ public record UserProfileResponse(
         String email,
         UserRole role,
         String fullName,
+        String displayName,
         String phoneNumber,
         ReservationInfo reservation,
         ResidenceInfo residence

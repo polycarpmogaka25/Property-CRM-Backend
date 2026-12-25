@@ -2,6 +2,8 @@ package com.projectx.projectx1.controller;
 
 import com.projectx.projectx1.config.DeadlinePolicy;
 import com.projectx.projectx1.dto.UnitStatus;
+import com.projectx.projectx1.dto.CostBearer;
+import com.projectx.projectx1.dto.MaintenanceUrgency;
 import com.projectx.projectx1.dto.entity.entity.MaintenanceTicket;
 import com.projectx.projectx1.dto.entity.entity.RepairQuote;
 import com.projectx.projectx1.dto.entity.entity.WorkOrder;
@@ -74,6 +76,10 @@ public class MaintenanceWorkflowController {
         var saved = tickets.save(MaintenanceTicket.builder()
                 .unitId(unit.getId()).propertyId(prop.getId()).tenantId(tenantId).assignedTo(assignee.getId())
                 .category(req.category().trim()).priority(prio).description(req.description().trim())
+                .costBearer((req.costBearer() == null ? CostBearer.LANDLORD : req.costBearer()).name())
+                .urgency((req.urgency() == null
+                        ? ("EMERGENCY".equals(prio) ? MaintenanceUrgency.EMERGENCY : MaintenanceUrgency.STANDARD)
+                        : req.urgency()).name())
                 .photoUrls(req.photoUrls()).accessWindow(req.accessWindow())
                 .status("OPEN").dueAt(due).createdAt(Instant.now()).build());
 
@@ -89,6 +95,7 @@ public class MaintenanceWorkflowController {
         UUID actorId = authority.userId(jwt);
         var t = tickets.findById(id).orElse(null);
         if (t == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ticket not found."));
+        if (!hasPropertyScope(t, jwt)) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Ticket is outside your property scope."));
         if ("CLOSED".equals(t.getStatus()))
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Ticket is CLOSED."));
 
@@ -108,14 +115,27 @@ public class MaintenanceWorkflowController {
         var t = tickets.findById(id).orElse(null);
         if (t == null)
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ticket not found."));
+        if (!hasPropertyScope(t, jwt)) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Ticket is outside your property scope."));
         if ("CLOSED".equals(t.getStatus()))
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Ticket is CLOSED."));
 
+        var unit = units.findById(t.getUnitId()).orElseThrow();
+        var actorId = authority.userId(jwt);
+        boolean emergencyFastTrack = "EMERGENCY".equals(t.getUrgency())
+                && unit.getProperty().getEmergencySpendCapMinor() != null
+                && req.totalMinor() <= unit.getProperty().getEmergencySpendCapMinor();
         var q = quotes.save(RepairQuote.builder()
                 .ticketId(id).submittedBy(authority.userId(jwt))
                 .supplier(req.supplier()).totalMinor(req.totalMinor())
                 .payer(req.payer().toUpperCase(Locale.ROOT)).tenantConsented(req.tenantConsented())
-                .validUntil(req.validUntil()).status("PENDING").build());
+                .validUntil(req.validUntil()).status(emergencyFastTrack ? "APPROVED" : "PENDING")
+                .decidedBy(emergencyFastTrack ? actorId : null)
+                .decisionReason(emergencyFastTrack ? "Emergency repair fast-tracked within approved cap; notify landlord." : null)
+                .build());
+        if (emergencyFastTrack) {
+            audit.record("REPAIR_QUOTE", q.getId(), "PENDING", "APPROVED", actorId, authority.role(jwt),
+                    t.getPropertyId(), "Emergency fast-track within approved cap; notify landlord.", 0L);
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(q);
     }
 
@@ -138,6 +158,9 @@ public class MaintenanceWorkflowController {
 
         var t = tickets.findById(q.getTicketId()).orElseThrow();
         var unit = units.findById(t.getUnitId()).orElseThrow();
+        if (!authority.hasPropertyAccess(actorId, authority.role(jwt), unit.getProperty())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Ticket is outside your property scope."));
+        }
         if (!authority.canApproveAmount(actorId, authority.role(jwt), unit.getProperty(), q.getTotalMinor(), q.getSubmittedBy())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Self-approval forbidden or amount exceeds authority limit; escalate to landlord."));
         }
@@ -162,17 +185,43 @@ public class MaintenanceWorkflowController {
         var wo = workOrders.findById(woId).orElse(null);
         if (wo == null)
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "WorkOrder not found."));
+        var t = tickets.findById(wo.getTicketId()).orElseThrow();
+        if (!hasPropertyScope(t, jwt)) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Ticket is outside your property scope."));
         wo.setActualCostMinor(req.actualCostMinor());
         wo.setEvidenceUrls(req.evidenceUrls());
         wo.setStatus("COMPLETED");
         workOrders.save(wo);
 
-        var t = tickets.findById(wo.getTicketId()).orElseThrow();
         t.setStatus("RESOLVED");
         t.setDueAt(Instant.now().plus(DeadlinePolicy.REPAIR_VERIFY_ESCALATION));
         tickets.save(t);
         audit.record("MAINTENANCE", t.getId(), "IN_PROGRESS", "RESOLVED", authority.userId(jwt), authority.role(jwt), t.getPropertyId(), "WorkOrder completed", t.getVersion());
         return ResponseEntity.ok(t);
+    }
+
+    @Operation(summary = "Caretaker confirms physical completion before administrative closure")
+    @PreAuthorize("hasRole('CARETAKER')")
+    @Transactional
+    @PostMapping("/work-orders/{woId}/physical-verify")
+    public ResponseEntity<?> verifyPhysicalCompletion(@PathVariable UUID woId, @AuthenticationPrincipal Jwt jwt) {
+        var wo = workOrders.findById(woId).orElse(null);
+        if (wo == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "WorkOrder not found."));
+        if (!"COMPLETED".equals(wo.getStatus()))
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Only completed work orders can be physically verified."));
+        var ticket = tickets.findById(wo.getTicketId()).orElseThrow();
+        var unit = units.findById(ticket.getUnitId()).orElseThrow();
+        var actorId = authority.userId(jwt);
+        if (unit.getProperty().getCaretaker() == null
+                || !unit.getProperty().getCaretaker().getId().equals(actorId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Only the caretaker linked to this property may verify completion."));
+        }
+        ticket.setPhysicalVerifiedBy(actorId);
+        tickets.save(ticket);
+        audit.record("MAINTENANCE", ticket.getId(), "RESOLVED", "RESOLVED", actorId,
+                authority.role(jwt), ticket.getPropertyId(), "Caretaker physically verified work order " + woId, ticket.getVersion());
+        return ResponseEntity.ok(Map.of("ticketId", ticket.getId(), "physicalVerified", true));
     }
 
     @Operation(summary = "Tenant feedback (separate from closure)")
@@ -190,7 +239,7 @@ public class MaintenanceWorkflowController {
     }
 
     @Operation(summary = "Independently verify resolution — CLOSED is immutable; failed check reopens IN_PROGRESS (AD09 / QA10)")
-    @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     @PatchMapping("/{id}/verify")
     public ResponseEntity<?> verify(@PathVariable UUID id, @Valid @RequestBody VerifyRequest req, @AuthenticationPrincipal Jwt jwt) {
@@ -202,6 +251,12 @@ public class MaintenanceWorkflowController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "CLOSED tickets are immutable."));
         if (!"RESOLVED".equals(t.getStatus()))
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Only RESOLVED tickets can be verified."));
+        if (!hasPropertyScope(t, jwt)) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Ticket is outside your property scope."));
+        var unit = units.findById(t.getUnitId()).orElseThrow();
+        if (unit.getProperty().getCaretaker() != null && t.getPhysicalVerifiedBy() == null) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", "A linked caretaker must verify physical completion before administrative closure."));
+        }
 
         if (!req.passed()) {
             t.setStatus("IN_PROGRESS");
@@ -239,7 +294,8 @@ public class MaintenanceWorkflowController {
     }
 
     public record CreateTicketRequest(@NotNull UUID unitId, @NotBlank String category, @NotBlank String priority,
-                                      @NotBlank String description, String photoUrls, String accessWindow) {
+                                      @NotBlank String description, String photoUrls, String accessWindow,
+                                      CostBearer costBearer, MaintenanceUrgency urgency) {
     }
 
     public record SubmitQuoteRequest(@NotBlank String supplier, @Positive long totalMinor, @NotBlank String payer,
@@ -253,5 +309,11 @@ public class MaintenanceWorkflowController {
     }
 
     public record VerifyRequest(boolean passed, String closureReason, String notes) {
+    }
+
+    private boolean hasPropertyScope(MaintenanceTicket ticket, Jwt jwt) {
+        var unit = units.findById(ticket.getUnitId()).orElse(null);
+        return unit != null && authority.hasPropertyAccess(
+                authority.userId(jwt), authority.role(jwt), unit.getProperty());
     }
 }

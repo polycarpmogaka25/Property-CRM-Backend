@@ -20,6 +20,8 @@ public record ViewingAppointmentResponse(
         String hostName,
         Instant scheduledAt,
         ViewingStatus status,
+        UUID approvedBy,
+        Instant approvedAt,
         String notes,
         Instant createdAt,
         Instant updatedAt
@@ -37,6 +39,8 @@ public record ViewingAppointmentResponse(
                 v.getHost().getFullName(),
                 v.getScheduledAt(),
                 v.getStatus(),
+                v.getApprovedBy() == null ? null : v.getApprovedBy().getId(),
+                v.getApprovedAt(),
                 v.getNotes(),
                 v.getCreatedAt(),
                 v.getUpdatedAt()

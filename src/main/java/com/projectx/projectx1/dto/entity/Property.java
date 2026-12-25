@@ -1,5 +1,6 @@
 package com.projectx.projectx1.dto.entity;
 
+import com.projectx.projectx1.dto.ApprovalMode;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -27,7 +28,7 @@ public class Property {
     private UUID id;
 
     @Column(nullable = false, unique = true, length = 30)
-    private String propertyCode; // e.g., PROP-001
+    private String propertyCode;
 
     @Column(nullable = false, length = 150)
     private String name;
@@ -65,13 +66,22 @@ public class Property {
     @JoinColumn(name = "caretaker_id")
     private Caretaker caretaker;
 
+    @Enumerated(EnumType.STRING)
+    @Column(length = 30)
+    @Builder.Default
+    private ApprovalMode approvalMode = ApprovalMode.OWNER_DIRECT;
+
+    private Long routineApprovalCapMinor;
+
+    private Long emergencySpendCapMinor;
+
     @OneToMany(mappedBy = "property", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<Unit> units = new ArrayList<>();
 
     @Column(nullable = false)
     @Builder.Default
-    private boolean listed = true;
+    private boolean listed = false;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -82,8 +92,15 @@ public class Property {
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
+        if (approvalMode == null) {
+            approvalMode = ApprovalMode.OWNER_DIRECT;
+        }
         this.createdAt = now;
         this.updatedAt = now;
+    }
+
+    public ApprovalMode getApprovalMode() {
+        return approvalMode == null ? ApprovalMode.OWNER_DIRECT : approvalMode;
     }
 
     @PreUpdate

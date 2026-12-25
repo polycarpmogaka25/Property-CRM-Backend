@@ -38,6 +38,7 @@ public class SecurityConfig {
         return http
                 .securityMatcher(
                         "/api/users/register",
+                        "/api/users/claim-tenant",
                         "/api/users/login",
                         "/api/users/google",
                         "/api/invitations/accept",
@@ -53,6 +54,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST,
                                 "/api/users/register",
+                                "/api/users/claim-tenant",
                                 "/api/users/login",
                                 "/api/users/google",
                                 "/api/invitations/accept",

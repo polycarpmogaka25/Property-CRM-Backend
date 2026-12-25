@@ -116,7 +116,7 @@ public class UnitWorkflowController {
         }
 
         var unit = unitRepo.findById(lv.getUnitId()).orElseThrow();
-        if (!authority.canActIndependently(actorId, lv.getSubmittedBy(), unit.getProperty())) {
+        if (!authority.canActIndependently(actorId, authority.role(jwt), lv.getSubmittedBy(), unit.getProperty())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Independent reviewer required."));
         }
 

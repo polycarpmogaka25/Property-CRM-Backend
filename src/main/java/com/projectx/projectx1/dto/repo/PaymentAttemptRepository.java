@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,6 +20,18 @@ public interface PaymentAttemptRepository extends JpaRepository<PaymentAttempt, 
     List<PaymentAttempt> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
 
     List<PaymentAttempt> findByStatusAndCreatedAtBefore(String status, Instant cutoff);
+
+    boolean existsByUnitIdAndTenantIdAndStatusIn(UUID unitId, UUID tenantId, Collection<String> statuses);
+
+    @Query("""
+            SELECT COALESCE(SUM(p.amountMinor), 0)
+            FROM PaymentAttempt p
+            WHERE p.unitId = :unitId AND p.tenantId = :tenantId
+              AND p.purpose = :purpose AND p.status = 'COMPLETED'
+            """)
+    Long sumClearedByUnitTenantAndPurpose(@Param("unitId") UUID unitId,
+                                          @Param("tenantId") UUID tenantId,
+                                          @Param("purpose") String purpose);
 
     @Query(value = "SELECT * FROM payment_attempts WHERE checkout_request_id = :cid FOR UPDATE", nativeQuery = true)
     Optional<PaymentAttempt> findByCheckoutRequestIdForUpdate(@Param("cid") String checkoutRequestId);

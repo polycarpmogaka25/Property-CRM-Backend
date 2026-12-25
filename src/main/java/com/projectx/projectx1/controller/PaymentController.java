@@ -1,6 +1,7 @@
 package com.projectx.projectx1.controller;
 
 import com.projectx.projectx1.dto.entity.entity.PaymentAttempt;
+import com.projectx.projectx1.dto.UserRole;
 import com.projectx.projectx1.dto.repo.PaymentAttemptRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.service.AuditService;
@@ -12,14 +13,17 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
@@ -29,7 +33,6 @@ import java.util.*;
 
 @RestController
 @RequestMapping("/api/payments")
-@RequiredArgsConstructor
 @Tag(name = "Payments", description = "T06, AD05 idempotent M-Pesa & direct reference payments")
 public class PaymentController {
 
@@ -43,9 +46,21 @@ public class PaymentController {
 
     private final Daraja daraja;
 
+    private final TransactionTemplate transactions;
+
+    public PaymentController(PaymentAttemptRepository attempts, UnitRepository units,
+                             AuthorityService authority, AuditService audit, Daraja daraja,
+                             PlatformTransactionManager transactionManager) {
+        this.attempts = attempts;
+        this.units = units;
+        this.authority = authority;
+        this.audit = audit;
+        this.daraja = daraja;
+        this.transactions = new TransactionTemplate(transactionManager);
+    }
+
     @Operation(summary = "Initiate M-Pesa STK Push (202) or submit direct payment reference for review")
     @PreAuthorize("hasRole('TENANT')")
-    @Transactional
     @PostMapping
     public ResponseEntity<?> initiate(
             @RequestHeader("Idempotency-Key") String idempotencyKey,
@@ -72,6 +87,10 @@ public class PaymentController {
         var unit = units.findById(req.unitId()).orElse(null);
         if (unit == null)
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Unit not found."));
+        if (!Objects.equals(unit.getReservedByTenantId(), tenantId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Payments can only be initiated for your own reserved or occupied unit."));
+        }
 
         var method = req.paymentMethod().trim().toUpperCase(Locale.ROOT);
         if ("MPESA".equals(method)) {
@@ -91,7 +110,7 @@ public class PaymentController {
                 ));
             }
             // Persist attempt BEFORE calling Safaricom Daraja
-            var saved = attempts.save(PaymentAttempt.builder()
+            var saved = transactions.execute(status -> attempts.saveAndFlush(PaymentAttempt.builder()
                     .idempotencyKey(idempotencyKey.trim()).requestHash(hash)
                     .tenantId(tenantId)
                     .unitId(unit.getId())
@@ -101,22 +120,31 @@ public class PaymentController {
                     .method("MPESA")
                     .amountMinor(req.amountMinor()).currency(req.currency().toUpperCase(Locale.ROOT))
                     .phoneMsisdn(msisdn)
-                    .status("PENDING")
-                    .createdAt(Instant.now()).build());
+                    .status("INITIATED")
+                    .createdAt(Instant.now()).build()));
 
-            var providerResponse = daraja.push(
-                    msisdn,
-                    Math.toIntExact(saved.getAmountMinor() / 100),
-                    "PAY" + saved.getId().toString().replace("-", "").substring(0, 9));
+            Map<String, Object> providerResponse;
+            try {
+                providerResponse = daraja.push(
+                        msisdn,
+                        Math.toIntExact(saved.getAmountMinor() / 100),
+                        "PAY" + saved.getId().toString().replace("-", "").substring(0, 9));
+            } catch (HttpClientErrorException exception) {
+                var description = "Daraja rejected the STK Push request.";
+                saved = transitionAttempt(saved, "FAILED", description, null, tenantId, authority.role(jwt));
+                return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                        .body(Map.of("error", description, "payment", saved));
+            } catch (ResourceAccessException exception) {
+                saved = transitionAttempt(saved, "PENDING", "Daraja response timed out; reconciliation is pending.", null,
+                        tenantId, authority.role(jwt));
+                return ResponseEntity.status(HttpStatus.ACCEPTED).body(saved);
+            }
             var responseCode = providerResponse == null
                     ? null
                     : Objects.toString(providerResponse.get("ResponseCode"), null);
             if (responseCode != null && !"0".equals(responseCode)) {
-                var description = Objects.toString(providerResponse.get("ResponseDescription"), "Daraja rejected the STK Push.");
-                saved.setStatus("FAILED");
-                saved.setProviderDesc(description);
-                attempts.save(saved);
-                audit.record("PAYMENT_ATTEMPT", saved.getId(), "PENDING", "FAILED", tenantId, authority.role(jwt), saved.getPropertyId(), description, saved.getVersion());
+                var description = "Daraja rejected the STK Push request.";
+                saved = transitionAttempt(saved, "FAILED", description, null, tenantId, authority.role(jwt));
                 return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                         .body(Map.of("error", description, "payment", saved));
             }
@@ -124,18 +152,13 @@ public class PaymentController {
                     ? null
                     : providerResponse.get("CheckoutRequestID");
             if (!(checkoutRequestId instanceof String checkoutId) || checkoutId.isBlank()) {
-                var description = "Daraja did not return a CheckoutRequestID.";
-                saved.setStatus("FAILED");
-                saved.setProviderDesc(description);
-                attempts.save(saved);
-                audit.record("PAYMENT_ATTEMPT", saved.getId(), "PENDING", "FAILED", tenantId, authority.role(jwt), saved.getPropertyId(), description, saved.getVersion());
-                return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                        .body(Map.of("error", description, "payment", saved));
+                saved = transitionAttempt(saved, "PENDING", "Daraja response did not include a CheckoutRequestID; reconciliation is pending.",
+                        null, tenantId, authority.role(jwt));
+                return ResponseEntity.status(HttpStatus.ACCEPTED).body(saved);
             }
-            saved.setCheckoutRequestId(checkoutId);
-            saved.setProviderDesc(Objects.toString(providerResponse.get("ResponseDescription"), null));
-            saved = attempts.save(saved);
-            audit.record("PAYMENT_ATTEMPT", saved.getId(), "INITIATED", "PENDING", tenantId, authority.role(jwt), saved.getPropertyId(), "STK queued", saved.getVersion());
+            saved = transitionAttempt(saved, "PENDING",
+                    Objects.toString(providerResponse.get("ResponseDescription"), "STK queued"), checkoutId,
+                    tenantId, authority.role(jwt));
             return ResponseEntity.status(HttpStatus.ACCEPTED).body(saved);
         }
 
@@ -250,6 +273,21 @@ public class PaymentController {
             return "254" + cleaned.substring(1);
         }
         return cleaned;
+    }
+
+    private PaymentAttempt transitionAttempt(PaymentAttempt attempt, String status, String description,
+                                             String checkoutRequestId, UUID actorId, UserRole actorRole) {
+        return transactions.execute(transactionStatus -> {
+            var managed = attempts.findById(attempt.getId()).orElseThrow();
+            var prior = managed.getStatus();
+            managed.setStatus(status);
+            managed.setProviderDesc(description);
+            if (checkoutRequestId != null) managed.setCheckoutRequestId(checkoutRequestId);
+            var saved = attempts.save(managed);
+            audit.record("PAYMENT_ATTEMPT", saved.getId(), prior, status, actorId, actorRole,
+                    saved.getPropertyId(), description, saved.getVersion());
+            return saved;
+        });
     }
 
     private String hashPayload(UUID tenantId, InitiatePaymentRequest r) {

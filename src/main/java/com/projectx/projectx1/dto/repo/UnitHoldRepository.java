@@ -13,4 +13,10 @@ public interface UnitHoldRepository extends JpaRepository<UnitHold, UUID> {
     Optional<UnitHold> findFirstByUnitIdAndStatusIn(UUID unitId, Collection<String> statuses);
 
     List<UnitHold> findByStatusInAndExpiresAtBefore(Collection<String> statuses, Instant cutoff);
+
+    boolean existsByUnitIdAndTenantIdNotAndStatusIn(UUID unitId, UUID tenantId,
+                                                     Collection<String> statuses);
+
+    boolean existsByUnitIdAndTenantIdNotAndStatusInAndExpiresAtAfter(
+            UUID unitId, UUID tenantId, Collection<String> statuses, Instant expiresAt);
 }

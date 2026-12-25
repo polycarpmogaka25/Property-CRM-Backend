@@ -4,7 +4,9 @@ import com.projectx.projectx1.dto.UserRole;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
@@ -14,6 +16,7 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@ToString(exclude = {"tokenHash", "licenseNumber", "taxPin", "payoutAccount"})
 public class StaffInvitation {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -39,4 +42,24 @@ public class StaffInvitation {
     private UUID invitedBy;
     @Column(nullable = false, length = 20)
     private String status; // PENDING, GRANTED, REVOKED, EXPIRED
+
+    @Column(length = 120)
+    private String agencyName;
+
+    @Column(length = 60)
+    private String licenseNumber;
+
+    @Column(precision = 5, scale = 2)
+    private BigDecimal commissionRate;
+
+    @Column(length = 120)
+    private String companyName;
+
+    @Column(length = 60)
+    private String taxPin;
+
+    @Column(length = 100)
+    private String payoutAccount;
+
+    private LocalDate hireDate;
 }

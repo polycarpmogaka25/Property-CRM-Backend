@@ -25,6 +25,7 @@ public class PayoutAttempt {
     @Column(nullable = false, length = 25)
     private String status; // PENDING, COMPLETED, FAILED, RECONCILING
     private String failureReason;
+    private UUID executedBy;
     @Column(nullable = false)
     private Instant createdAt;
 }

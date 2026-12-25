@@ -15,7 +15,7 @@ import static com.projectx.projectx1.dto.AuthProvider.LOCAL;
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
-@ToString(callSuper = true)
+@ToString(callSuper = true, exclude = {"taxPin", "payoutAccount"})
 public class Landlord extends User {
 
     @Column(length = 120)
@@ -33,9 +33,21 @@ public class Landlord extends User {
     private AuthProvider provider = LOCAL;
 
     @Override
-    @PrePersist
     protected void onCreate() {
         setRole(UserRole.LANDLORD);
+        normalizeProfile();
         super.onCreate();
+    }
+
+    @PreUpdate
+    protected void normalizeProfile() {
+        taxPin = taxPin == null || taxPin.isBlank() ? null : taxPin.trim().toUpperCase(java.util.Locale.ROOT);
+        payoutAccount = payoutAccount == null || payoutAccount.isBlank() ? null : payoutAccount.trim();
+        companyName = companyName == null || companyName.isBlank() ? null : companyName.trim();
+    }
+
+    @Transient
+    public String getDisplayName() {
+        return companyName == null || companyName.isBlank() ? getFullName() : companyName;
     }
 }

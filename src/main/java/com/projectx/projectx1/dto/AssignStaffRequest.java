@@ -82,4 +82,14 @@ public record AssignStaffRequest(
     public boolean isCommissionValidForRole() {
         return commissionRate == null || role == UserRole.AGENT;
     }
+
+    @AssertTrue(message = "Agency name is required for AGENT role")
+    public boolean isAgencyNameValidForRole() {
+        return role != UserRole.AGENT || (agencyName != null && !agencyName.isBlank());
+    }
+
+    @AssertTrue(message = "License number cannot be blank")
+    public boolean isLicenseNumberValid() {
+        return licenseNumber == null || !licenseNumber.isBlank();
+    }
 }

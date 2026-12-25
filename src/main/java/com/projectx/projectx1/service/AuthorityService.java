@@ -1,6 +1,7 @@
 package com.projectx.projectx1.service;
 
 import com.projectx.projectx1.dto.UserRole;
+import com.projectx.projectx1.dto.ApprovalMode;
 import com.projectx.projectx1.dto.entity.Property;
 import com.projectx.projectx1.dto.entity.entity.StaffAssignment;
 import com.projectx.projectx1.dto.repo.StaffAssignmentRepository;
@@ -40,6 +41,19 @@ public class AuthorityService {
         return hasActiveAssignment(actorId, property.getId());
     }
 
+    public boolean canApproveViewing(UUID actorId, UserRole role, Property property) {
+        return switch (role) {
+            case ADMIN -> true;
+            case LANDLORD -> property.getLandlord() != null
+                    && property.getLandlord().getId().equals(actorId);
+            case AGENT -> property.getAgent() != null
+                    && property.getAgent().getId().equals(actorId);
+            case CARETAKER -> property.getCaretaker() != null
+                    && property.getCaretaker().getId().equals(actorId);
+            case TENANT -> false;
+        };
+    }
+
     public boolean hasActiveAssignment(UUID actorId, UUID propertyId) {
         return assignments.findFirstByUserIdAndPropertyIdAndActiveTrue(actorId, propertyId)
                 .filter(a -> a.getExpiresAt().isAfter(Instant.now()))
@@ -52,18 +66,25 @@ public class AuthorityService {
     public boolean canApproveAmount(UUID actorId, UserRole role, Property property,
                                     long amountMinor, UUID initiatorId) {
         if (actorId.equals(initiatorId)) return false; // Segregation of duties
-        if (property.getLandlord() != null && property.getLandlord().getId().equals(actorId)) return true;
+        boolean owner = property.getLandlord() != null && property.getLandlord().getId().equals(actorId);
+        var mode = property.getApprovalMode();
+        var cap = property.getRoutineApprovalCapMinor();
+        if (owner) return true;
+        if (mode == ApprovalMode.AGENCY_THRESHOLD && cap != null && amountMinor <= cap) {
+            if (role == UserRole.ADMIN) return true;
+            if (role == UserRole.AGENT && property.getAgent() != null
+                    && property.getAgent().getId().equals(actorId)) return true;
+        }
+        if (role == UserRole.ADMIN && mode == ApprovalMode.OWNER_DIRECT) return true;
         return assignments.findFirstByUserIdAndPropertyIdAndActiveTrue(actorId, property.getId())
                 .filter(a -> a.getExpiresAt().isAfter(Instant.now()))
                 .filter(StaffAssignment::isFinancialAuthority)
                 .filter(a -> a.getApprovalLimitMinor() >= amountMinor)
-                .isPresent()
-                || (role == UserRole.ADMIN && assignments.findFirstByUserIdAndPropertyIdAndActiveTrue(actorId, property.getId())
-                .filter(a -> a.isFinancialAuthority() && a.getApprovalLimitMinor() >= amountMinor && a.getExpiresAt().isAfter(Instant.now()))
-                .isPresent());
+                .isPresent();
     }
 
     public boolean canCompleteDeparture(UUID actorId, UserRole role, Property property) {
+        if (role == UserRole.ADMIN) return true;
         if (property.getLandlord() != null && property.getLandlord().getId().equals(actorId)) return true;
         return assignments.findFirstByUserIdAndPropertyIdAndActiveTrue(actorId, property.getId())
                 .filter(a -> a.getExpiresAt().isAfter(Instant.now()))
@@ -73,9 +94,14 @@ public class AuthorityService {
     }
 
     public boolean canActIndependently(UUID actorId, UUID originalActorId, Property property) {
+        return canActIndependently(actorId, null, originalActorId, property);
+    }
+
+    public boolean canActIndependently(UUID actorId, UserRole role, UUID originalActorId, Property property) {
         if (actorId.equals(originalActorId))
             return false;
-        return (property.getLandlord() != null && property.getLandlord().getId().equals(actorId))
-                || hasActiveAssignment(actorId, property.getId());
+        if (role == UserRole.ADMIN) return true;
+        if (property.getLandlord() != null && property.getLandlord().getId().equals(actorId)) return true;
+        return hasActiveAssignment(actorId, property.getId());
     }
 }

@@ -56,6 +56,14 @@ public class SettlementAndPayoutController {
         if (s == null)
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Settlement not found."));
         var unit = units.findById(s.getUnitId()).orElseThrow();
+        if (!authority.hasPropertyAccess(actorId, authority.role(jwt), unit.getProperty())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Settlement is outside your property scope."));
+        }
+        var landlord = unit.getProperty().getLandlord();
+        if (landlord.getTaxPin() == null || landlord.getTaxPin().isBlank()
+                || landlord.getPayoutAccount() == null || landlord.getPayoutAccount().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Landlord tax PIN and payout account are required for payout approval."));
+        }
         if (!authority.canApproveAmount(actorId, authority.role(jwt), unit.getProperty(), req.refundMinor(), req.proposedById())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Independent financial approval within ceiling required."));
         }
@@ -83,15 +91,27 @@ public class SettlementAndPayoutController {
     }
 
     @Operation(summary = "Start exactly-once payout attempt (blocks concurrent execution while pending/reconciling")
-    @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     @PostMapping("/obligations/{obligationId}/execute")
     public ResponseEntity<?> executePayout(@PathVariable UUID obligationId, @Valid @RequestBody ExecutePayoutRequest req, @AuthenticationPrincipal Jwt jwt) {
+        var actorId = authority.userId(jwt);
         var ob = obligations.findById(obligationId).orElse(null);
         if (ob == null)
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Obligation not found."));
         if (!"APPROVED".equals(ob.getStatus())) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Obligation cannot execute in state " + ob.getStatus()));
+        }
+        if (ob.getApprovedBy() == null || ob.getApprovedBy().equals(actorId)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", "Payout execution requires an administrator different from the approver."));
+        }
+        var settlement = settlements.findById(ob.getSettlementId()).orElseThrow();
+        var unit = units.findById(settlement.getUnitId()).orElseThrow();
+        var landlord = unit.getProperty().getLandlord();
+        if (landlord.getTaxPin() == null || landlord.getTaxPin().isBlank()
+                || landlord.getPayoutAccount() == null || landlord.getPayoutAccount().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Landlord tax PIN and payout account are required before payout execution."));
         }
         if (payouts.existsByExecutionReference(req.executionReference())) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Duplicate executionReference."));
@@ -99,14 +119,16 @@ public class SettlementAndPayoutController {
 
         var attempt = payouts.save(PayoutAttempt.builder()
                 .obligationId(ob.getId()).executionReference(req.executionReference())
-                .status("PENDING").createdAt(Instant.now()).build());
+                .status("PENDING").executedBy(actorId).createdAt(Instant.now()).build());
         ob.setStatus("PAYOUT_PENDING");
         obligations.save(ob);
+        audit.record("PAYOUT_ATTEMPT", attempt.getId(), "NEW", "PENDING", actorId, authority.role(jwt),
+                ob.getPropertyId(), "Payout execution initiated", 0L);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(attempt);
     }
 
     @Operation(summary = "Confirm payout outcome — failure leaves obligation open for linked retry")
-    @PreAuthorize("hasAnyRole('ADMIN', 'LANDLORD')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     @PostMapping("/payouts/{attemptId}/confirm")
     public ResponseEntity<?> confirmPayout(@PathVariable UUID attemptId, @Valid @RequestBody ConfirmPayoutRequest req, @AuthenticationPrincipal Jwt jwt) {

@@ -7,6 +7,8 @@ import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
+import java.time.ZoneId;
+
 import static com.projectx.projectx1.dto.AuthProvider.LOCAL;
 
 @Entity
@@ -23,9 +25,14 @@ public class Caretaker extends User {
     @JoinColumn(name = "landlord_id")
     private Landlord employer;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "property_id", unique = true)
+    private Property property;
+
     @Column(length = 150)
     private String assignedPropertyCode;
 
+    @Column(name = "hire_date")
     private LocalDate hireDate;
 
     @Enumerated(EnumType.STRING)
@@ -36,6 +43,9 @@ public class Caretaker extends User {
     @Override
     protected void onCreate() {
         setRole(UserRole.CARETAKER);
+        if (hireDate == null) {
+            hireDate = LocalDate.now(ZoneId.of("Africa/Nairobi"));
+        }
         super.onCreate();
     }
 }

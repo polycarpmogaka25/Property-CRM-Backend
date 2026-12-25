@@ -21,6 +21,14 @@ public interface PropertyRepository extends JpaRepository<Property, UUID> {
 
     boolean existsByPropertyCodeIgnoreCase(String propertyCode);
 
+    Optional<Property> findFirstByCaretakerId(UUID caretakerId);
+
+    List<Property> findAllByCaretakerId(UUID caretakerId);
+
+    boolean existsByAgentIdAndListedTrue(UUID agentId);
+
+    boolean existsByCaretakerIdAndListedTrue(UUID caretakerId);
+
 
     @Query("""
                 SELECT DISTINCT p FROM Property p
