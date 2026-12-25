@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClient;
 
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -29,6 +30,10 @@ public class Daraja {
     private final String shortcode;
     private final String passkey;
     private final String callback;
+    private volatile CachedAccessToken accessToken;
+
+    private record CachedAccessToken(String value, Instant expiresAt) {
+    }
 
     public Daraja(
             @Value("${mpesa.consumer-key}") String key,
@@ -61,6 +66,18 @@ public class Daraja {
 
     // Generate OAuth access token
     private String getAccessToken() {
+        var cached = accessToken;
+        if (cached != null && cached.expiresAt().isAfter(Instant.now())) {
+            return cached.value();
+        }
+        return refreshAccessToken();
+    }
+
+    private synchronized String refreshAccessToken() {
+        var cached = accessToken;
+        if (cached != null && cached.expiresAt().isAfter(Instant.now())) {
+            return cached.value();
+        }
 
         Map<String, Object> auth = client.get()
                 .uri("/oauth/v1/generate?grant_type=client_credentials")
@@ -69,10 +86,21 @@ public class Daraja {
                 .body(MAP_TYPE);
 
         if (auth == null || !(auth.get("access_token") instanceof String token) || token.isBlank()) {
-
             throw new IllegalStateException("Failed to obtain Daraja access token");
         }
 
+        long lifetimeSeconds = 3599;
+        if (auth.get("expires_in") instanceof Number expiresIn) {
+            lifetimeSeconds = expiresIn.longValue();
+        } else if (auth.get("expires_in") instanceof String expiresIn) {
+            try {
+                lifetimeSeconds = Long.parseLong(expiresIn);
+            } catch (NumberFormatException ignored) {
+                // Daraja may omit or vary the expiry value; keep the conservative default.
+            }
+        }
+        lifetimeSeconds = Math.max(60, lifetimeSeconds - 60);
+        accessToken = new CachedAccessToken(token, Instant.now().plusSeconds(lifetimeSeconds));
         return token;
     }
 

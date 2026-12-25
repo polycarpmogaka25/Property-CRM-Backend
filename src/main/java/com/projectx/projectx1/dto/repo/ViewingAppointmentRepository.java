@@ -15,6 +15,9 @@ import java.util.UUID;
 @Repository
 public interface ViewingAppointmentRepository extends JpaRepository<ViewingAppointment, UUID> {
 
+    List<ViewingAppointment> findByStatusAndConfirmationDeadlineBefore(
+            ViewingStatus status, Instant confirmationDeadline);
+
     @Query("""
                 SELECT v FROM ViewingAppointment v
                 WHERE v.tenant.id = :userId

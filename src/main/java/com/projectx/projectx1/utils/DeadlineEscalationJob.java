@@ -36,15 +36,18 @@ class DeadlineEscalationJob {
         Instant now = Instant.now();
 
         //  Expire unconfirmed viewings past confirmationDeadline
-        viewings.findAll().stream()
-                .filter(v -> v.getStatus() == ViewingStatus.PENDING
-                        && v.getConfirmationDeadline() != null
-                        && v.getConfirmationDeadline().isBefore(now))
-                .forEach(v -> {
-                    v.setStatus(ViewingStatus.EXPIRED);
-                    viewings.save(v);
-                    audit.record("VIEWING", v.getId(), "PENDING", "EXPIRED", null, null, v.getProperty().getId(), "Auto-expired", v.getVersion());
-                });
+        var expiredViewings = viewings.findByStatusAndConfirmationDeadlineBefore(
+                ViewingStatus.PENDING, now);
+        for (var v : expiredViewings) {
+            v.setStatus(ViewingStatus.EXPIRED);
+        }
+        if (!expiredViewings.isEmpty()) {
+            viewings.saveAll(expiredViewings);
+            for (var v : expiredViewings) {
+                audit.record("VIEWING", v.getId(), "PENDING", "EXPIRED", null, null,
+                        v.getProperty().getId(), "Auto-expired", v.getVersion());
+            }
+        }
 
         // Release expired unpaid holds without touching occupied units
         for (var h : holds.findByStatusInAndExpiresAtBefore(Set.of("ACTIVE", "AWAITING_PAYMENT"), now)) {

@@ -1,21 +1,34 @@
 spring:
   application:
     name: project-x1
+  threads:
+    virtual:
+      enabled: true
 
   datasource:
     url: jdbc:mysql://localhost:3306/project_x1?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
     username: root
     password: ""
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 20000
+      idle-timeout: 300000
+      max-lifetime: 1800000
 
   jpa:
     hibernate:
       ddl-auto: update
     open-in-view: false
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
-        format_sql: true
+        format_sql: false
+        jdbc:
+          batch_size: 25
+        order_inserts: true
+        order_updates: true
 
   main:
     allow-bean-definition-overriding: true
