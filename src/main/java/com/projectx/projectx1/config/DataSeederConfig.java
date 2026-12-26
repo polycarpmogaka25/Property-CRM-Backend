@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,6 +37,7 @@ public class DataSeederConfig {
             PropertyRepository propertyRepository,
             PasswordEncoder passwordEncoder,
             JdbcTemplate jdbcTemplate,
+            TransactionTemplate transactionTemplate,
             @Value("${app.seed.admin.email:admin@projectx.test}") String adminEmail,
             @Value("${app.seed.admin.password:Admin@12345}") String adminPassword) {
 
@@ -56,7 +58,7 @@ public class DataSeederConfig {
             } catch (Exception ignored) {
                 // H2/test databases may use DDL syntax that differs from MySQL.
             }
-            backfillLegacyPropertyStaff(userRepository, propertyRepository);
+            backfillLegacyPropertyStaff(transactionTemplate, userRepository, propertyRepository);
             backfillLegacyTenantIds(jdbcTemplate);
             normalizeAndIndexAgentLicenses(jdbcTemplate);
             backfillV2WorkflowColumns(jdbcTemplate);
@@ -138,9 +140,11 @@ public class DataSeederConfig {
         userRepository.save(user);
     }
 
-    private void backfillLegacyPropertyStaff(UserRepository userRepository,
+    private void backfillLegacyPropertyStaff(TransactionTemplate transactionTemplate,
+                                             UserRepository userRepository,
                                              PropertyRepository propertyRepository) {
-        userRepository.findAll().stream()
+        transactionTemplate.executeWithoutResult(_ -> {
+            userRepository.findAll().stream()
                 .filter(Agent.class::isInstance)
                 .map(Agent.class::cast)
                 .filter(agent -> agent.getAgencyName() == null || agent.getAgencyName().isBlank()
@@ -158,26 +162,27 @@ public class DataSeederConfig {
                     }
                     userRepository.save(agent);
                 });
-        var assignedCaretakers = new HashSet<java.util.UUID>();
-        for (var property : propertyRepository.findAll().stream()
-                .sorted(java.util.Comparator.comparing(Property::getId)).toList()) {
-            if (property.isListed() && (property.getAgent() == null || property.getCaretaker() == null)) {
-                property.setListed(false);
-            }
-            var caretaker = property.getCaretaker();
-            if (caretaker != null) {
-                if (assignedCaretakers.add(caretaker.getId())) {
-                    caretaker.setProperty(property);
-                    caretaker.setAssignedPropertyCode(property.getPropertyCode());
-                    userRepository.save(caretaker);
-                } else {
-                    property.setCaretaker(null);
+            var assignedCaretakers = new HashSet<java.util.UUID>();
+            for (var property : propertyRepository.findAll().stream()
+                    .sorted(java.util.Comparator.comparing(Property::getId)).toList()) {
+                if (property.isListed() && (property.getAgent() == null || property.getCaretaker() == null)) {
                     property.setListed(false);
                 }
-            }
+                var caretaker = property.getCaretaker();
+                if (caretaker != null) {
+                    if (assignedCaretakers.add(caretaker.getId())) {
+                        caretaker.setProperty(property);
+                        caretaker.setAssignedPropertyCode(property.getPropertyCode());
+                        userRepository.save(caretaker);
+                    } else {
+                        property.setCaretaker(null);
+                        property.setListed(false);
+                    }
+                }
 
-            propertyRepository.save(property);
-        }
+                propertyRepository.save(property);
+            }
+        });
     }
 
     private String seedLicense(String email) {

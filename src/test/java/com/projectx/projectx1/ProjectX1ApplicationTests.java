@@ -205,7 +205,7 @@ class ProjectX1ApplicationTests {
 
     @Test
     void publicTenantRegistrationValidatesRolesDuplicatesAndStaleBearer() throws Exception {
-        String email = "phase1-" + UUID.randomUUID() + "@projectx.test";
+        String email = "polycarpmogaka16@gmail.com";
         String registration = """
                 {
                   "email":"%s",

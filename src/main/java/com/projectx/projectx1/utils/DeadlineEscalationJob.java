@@ -22,11 +22,17 @@ import java.util.Set;
 class DeadlineEscalationJob {
 
     private final ViewingAppointmentRepository viewings;
+
     private final UnitHoldRepository holds;
+
     private final LeaseRepository leases;
+
     private final UnitRepository units;
+
     private final PaymentAttemptRepository attempts;
+
     private final ReconciliationCaseRepository reconCases;
+
     private final AuditService audit;
 
 

@@ -19,6 +19,7 @@ import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.dto.repo.UserRepository;
 import com.projectx.projectx1.dto.response.UserProfileResponse;
 import com.projectx.projectx1.service.AuditService;
+import com.projectx.projectx1.service.UserRegisteredEvent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -36,6 +37,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -64,6 +66,8 @@ public class UsersController {
     private final AgentRepository agentRepository;
 
     private final TenantRepository tenantRepository;
+
+    private final ApplicationEventPublisher eventPublisher;
 
     @SecurityRequirements
     @Operation(summary = "Google Sign-In / Registration", description = "Verifies a Google ID token. Logs in existing users or registers new users automatically, returning a JWT.")
@@ -126,6 +130,7 @@ public class UsersController {
                     .build();
 
             user = userRepository.save(user);
+            eventPublisher.publishEvent(new UserRegisteredEvent(user.getEmail(), user.getFullName(), user.getRole()));
         }
 
         var authResponse = jwtService.generateToken(user.getId(), user.getEmail(), user.getRole());
@@ -186,10 +191,10 @@ public class UsersController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Public registration is limited to TENANT accounts."));
         }
-        if (userRepository.existsByEmailIgnoreCase(request.email())) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("error", "Email is already registered."));
-        }
+//        if (userRepository.existsByEmailIgnoreCase(request.email())) {
+//            return ResponseEntity.status(HttpStatus.CONFLICT)
+//                    .body(Map.of("error", "Email is already registered."));
+//        }
         var email = request.email().trim().toLowerCase(Locale.ROOT);
 
         var encodedPassword = passwordEncoder.encode(request.password());
@@ -206,6 +211,7 @@ public class UsersController {
         };
         user.setEnabled(true);
         User saved = userRepository.save(user);
+        eventPublisher.publishEvent(new UserRegisteredEvent(saved.getEmail(), saved.getFullName(), saved.getRole()));
         auditService.record("USER_REGISTRATION", saved.getId(), "NEW", "REGISTERED",
                 saved.getId(), saved.getRole(), null, "Public tenant registration", 0L);
 

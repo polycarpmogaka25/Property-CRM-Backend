@@ -4,6 +4,23 @@ spring:
   threads:
     virtual:
       enabled: true
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: mogaka.poly@gmail.com
+    password: wbjbljepwzvmxbgn
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+    protocol: smtp
 
   datasource:
     url: jdbc:mysql://localhost:3306/project_x1?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
@@ -11,7 +28,7 @@ spring:
     password: ""
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
-      maximum-pool-size: 20
+      maximum-pool-size: 10
       minimum-idle: 5
       connection-timeout: 20000
       idle-timeout: 300000
@@ -33,6 +50,11 @@ spring:
   main:
     allow-bean-definition-overriding: true
 
+management:
+  health:
+    mail:
+      enabled: false
+
 jwt:
   secret: ${JWT_SECRET:project-x1-super-secret-signing-key-at-least-32-bytes-long!}
   issuer: project-x1-api
@@ -41,13 +63,18 @@ jwt:
 server:
   port: 8080
 
+app:
+  notifications:
+    email:
+      from: ${MAIL_FROM:polycarpmogaka25@gmail.com}
+
 google:
   oauth:
     client-id: ${GOOGLE_CLIENT_ID:981512260568-3c2obpda26n14bob3e091qt4cuutpqel.apps.googleusercontent.com}
 
 mpesa:
-  consumer-key: ${MPESA_KEY:mAbzG8t0PQXnyBmZNsCqPyUovnTC9W1c}
-  consumer-secret: ${MPESA_SECRET:GO1HVqoeA3FAOGrH}
+  consumer-key: ${MPESA_KEY:}
+  consumer-secret: ${MPESA_SECRET:}
   shortcode: ${MPESA_SHORTCODE:174379}
   passkey: ${MPESA_PASSKEY:bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919}
   callback-url: ${MPESA_CALLBACK:https://unblock-showman-baked.ngrok-free.dev/mpesa/callback}
