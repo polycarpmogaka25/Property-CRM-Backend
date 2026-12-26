@@ -191,10 +191,10 @@ public class UsersController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Public registration is limited to TENANT accounts."));
         }
-//        if (userRepository.existsByEmailIgnoreCase(request.email())) {
-//            return ResponseEntity.status(HttpStatus.CONFLICT)
-//                    .body(Map.of("error", "Email is already registered."));
-//        }
+        if (userRepository.existsByEmailIgnoreCase(request.email())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", "Email is already registered."));
+        }
         var email = request.email().trim().toLowerCase(Locale.ROOT);
 
         var encodedPassword = passwordEncoder.encode(request.password());
