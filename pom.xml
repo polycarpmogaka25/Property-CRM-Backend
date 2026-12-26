@@ -20,7 +20,7 @@
     <description>Property Management System</description>
 
     <properties>
-        <java.version>25</java.version>
+        <java.version>27</java.version>
     </properties>
 
     <dependencies>

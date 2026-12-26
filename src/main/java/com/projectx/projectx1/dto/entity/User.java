@@ -66,7 +66,7 @@ public abstract class User implements UserDetails {
 
     @PrePersist
     protected void onCreate() {
-        var now = Instant.now();
+        Instant now = Instant.now();
         this.email = this.email.trim().toLowerCase(Locale.ROOT);
         this.createdAt = now;
         this.updatedAt = now;

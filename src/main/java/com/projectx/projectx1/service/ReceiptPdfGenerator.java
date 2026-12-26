@@ -62,7 +62,7 @@ public class ReceiptPdfGenerator {
             try (PdfDocument pdfDoc = new PdfDocument(writer);
                  Document document = new Document(pdfDoc, PageSize.A4)) {
 
-                document.setMargins(28f, 36f, 28f, 36f);
+                document.setMargins(24f, 36f, 24f, 36f);
 
                 PdfFont regular = PdfFontFactory.createFont(StandardFonts.HELVETICA);
                 PdfFont bold = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
@@ -102,27 +102,27 @@ public class ReceiptPdfGenerator {
         Table header = new Table(UnitValue.createPercentArray(new float[]{78f, 22f}))
                 .useAllAvailableWidth()
                 .setBackgroundColor(SLATE_900)
-                .setMarginBottom(18f);
+                .setMarginBottom(12f);
 
         Cell brandCell = new Cell()
                 .setBorder(Border.NO_BORDER)
-                .setPadding(20f)
+                .setPadding(14f)
                 .add(new Paragraph("PROJECT X")
                         .setFont(bold)
-                        .setFontSize(22f)
+                        .setFontSize(20f)
                         .setFontColor(WHITE)
                         .setCharacterSpacing(1.5f)
                         .setMargin(0f))
                 .add(new Paragraph("Property & Tenancy Management  |  Official Payment Receipt")
                         .setFont(regular)
-                        .setFontSize(9.5f)
+                        .setFontSize(9f)
                         .setFontColor(SLATE_300)
-                        .setMarginTop(4f)
+                        .setMarginTop(3f)
                         .setMarginBottom(0f));
 
         Cell badgeCell = new Cell()
                 .setBorder(Border.NO_BORDER)
-                .setPadding(20f)
+                .setPadding(14f)
                 .setVerticalAlignment(VerticalAlignment.MIDDLE)
                 .setTextAlignment(TextAlignment.RIGHT)
                 .add(new Paragraph("PAID")
@@ -145,14 +145,14 @@ public class ReceiptPdfGenerator {
     private Paragraph buildTitleBlock(Receipt r, PdfFont bold, PdfFont regular) {
         return new Paragraph()
                 .setMarginTop(0f)
-                .setMarginBottom(12f)
+                .setMarginBottom(8f)
                 .add(new com.itextpdf.layout.element.Text("PAYMENT RECEIPT\n")
                         .setFont(bold)
-                        .setFontSize(15f)
+                        .setFontSize(14f)
                         .setFontColor(SLATE_900))
                 .add(new com.itextpdf.layout.element.Text("Receipt No: " + safeOrNA(r.getReceiptNumber()))
                         .setFont(regular)
-                        .setFontSize(10f)
+                        .setFontSize(9.5f)
                         .setFontColor(SLATE_600));
     }
 
@@ -161,11 +161,11 @@ public class ReceiptPdfGenerator {
                 .useAllAvailableWidth()
                 .setBackgroundColor(GREEN_50)
                 .setBorder(new SolidBorder(GREEN_600, 1.2f))
-                .setMarginBottom(18f);
+                .setMarginBottom(12f);
 
         Cell amountCell = new Cell()
                 .setBorder(Border.NO_BORDER)
-                .setPadding(14f)
+                .setPadding(10f)
                 .add(new Paragraph("AMOUNT PAID")
                         .setFont(bold)
                         .setFontSize(8.5f)
@@ -173,9 +173,9 @@ public class ReceiptPdfGenerator {
                         .setMargin(0f))
                 .add(new Paragraph(formatAmount(r.getAmountMinor(), r.getCurrency()))
                         .setFont(bold)
-                        .setFontSize(19f)
+                        .setFontSize(18f)
                         .setFontColor(SLATE_900)
-                        .setMarginTop(4f)
+                        .setMarginTop(2f)
                         .setMarginBottom(0f));
 
         String refLabel = StringUtils.hasText(r.getMpesaReceiptNumber())
@@ -187,7 +187,7 @@ public class ReceiptPdfGenerator {
 
         Cell refCell = new Cell()
                 .setBorder(Border.NO_BORDER)
-                .setPadding(14f)
+                .setPadding(10f)
                 .setVerticalAlignment(VerticalAlignment.MIDDLE)
                 .setTextAlignment(TextAlignment.RIGHT)
                 .add(new Paragraph(refLabel)
@@ -260,18 +260,18 @@ public class ReceiptPdfGenerator {
     private Table newSectionTable(String title, PdfFont bold) {
         Table table = new Table(UnitValue.createPercentArray(new float[]{34f, 66f}))
                 .useAllAvailableWidth()
-                .setMarginBottom(16f);
+                .setMarginBottom(11f);
 
         Cell sectionHeader = new Cell(1, 2)
                 .setBackgroundColor(SLATE_900)
                 .setBorder(Border.NO_BORDER)
-                .setPaddingTop(6f)
-                .setPaddingBottom(6f)
+                .setPaddingTop(4.5f)
+                .setPaddingBottom(4.5f)
                 .setPaddingLeft(10f)
                 .setPaddingRight(10f)
                 .add(new Paragraph(title)
                         .setFont(bold)
-                        .setFontSize(9f)
+                        .setFontSize(8.5f)
                         .setFontColor(WHITE)
                         .setCharacterSpacing(0.5f)
                         .setMargin(0f));
@@ -287,26 +287,26 @@ public class ReceiptPdfGenerator {
         Cell labelCell = new Cell()
                 .setBackgroundColor(bg)
                 .setBorder(border)
-                .setPaddingTop(5.5f)
-                .setPaddingBottom(5.5f)
+                .setPaddingTop(3.5f)
+                .setPaddingBottom(3.5f)
                 .setPaddingLeft(10f)
                 .setPaddingRight(8f)
                 .add(new Paragraph(label)
                         .setFont(bold)
-                        .setFontSize(8.8f)
+                        .setFontSize(8.5f)
                         .setFontColor(SLATE_600)
                         .setMargin(0f));
 
         Cell valueCell = new Cell()
                 .setBackgroundColor(bg)
                 .setBorder(border)
-                .setPaddingTop(5.5f)
-                .setPaddingBottom(5.5f)
+                .setPaddingTop(3.5f)
+                .setPaddingBottom(3.5f)
                 .setPaddingLeft(8f)
                 .setPaddingRight(10f)
                 .add(new Paragraph(value)
                         .setFont(regular)
-                        .setFontSize(8.8f)
+                        .setFontSize(8.5f)
                         .setFontColor(SLATE_900)
                         .setMargin(0f));
 
@@ -319,12 +319,12 @@ public class ReceiptPdfGenerator {
                 .useAllAvailableWidth()
                 .setBackgroundColor(SLATE_50)
                 .setBorder(new SolidBorder(SLATE_200, 0.75f))
-                .setMarginTop(4f)
-                .setMarginBottom(16f);
+                .setMarginTop(2f)
+                .setMarginBottom(10f);
 
         notice.addCell(new Cell()
                 .setBorder(Border.NO_BORDER)
-                .setPadding(10f)
+                .setPadding(8f)
                 .add(new Paragraph("VERIFICATION NOTICE")
                         .setFont(bold)
                         .setFontSize(8.5f)
@@ -350,7 +350,7 @@ public class ReceiptPdfGenerator {
 
         footer.addCell(new Cell()
                 .setBorder(Border.NO_BORDER)
-                .setPadding(12f)
+                .setPadding(9f)
                 .add(new Paragraph("This is an electronically generated receipt issued upon verified payment. No signature is required.")
                         .setFont(regular)
                         .setFontSize(8f)
