@@ -40,6 +40,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Manages lease offers, signing, activation, renewal, termination, and related commission claims.
+ */
 @RestController
 @RequestMapping("/api/leases")
 @RequiredArgsConstructor

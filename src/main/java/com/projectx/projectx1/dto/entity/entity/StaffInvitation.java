@@ -9,6 +9,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Stores a hashed, expiring invitation for onboarding a property-scoped staff member with proposed authority.
+ */
 @Entity
 @Table(name = "staff_invitations")
 @Getter

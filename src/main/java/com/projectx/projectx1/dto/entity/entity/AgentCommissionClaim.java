@@ -6,6 +6,9 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Tracks an agent commission claim or reversal generated for a lease in minor currency units.
+ */
 @Entity
 @Table(name = "agent_commission_claims", indexes = @Index(name = "idx_commission_lease", columnList = "lease_id"))
 @Getter

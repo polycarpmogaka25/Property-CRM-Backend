@@ -8,6 +8,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Represents a lease agreement lifecycle from offer creation and signing through handover, notice, and settlement.
+ */
 @Entity
 @Table(name = "leases", indexes = {
         @Index(name = "idx_lease_unit_status", columnList = "unit_id, status"),

@@ -28,6 +28,9 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.util.*;
 
+/**
+ * Manages property and unit creation, listing, updates, staff assignment, and lifecycle controls.
+ */
 @RestController
 @RequestMapping("/api/properties")
 @RequiredArgsConstructor

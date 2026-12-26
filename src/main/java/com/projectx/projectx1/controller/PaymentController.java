@@ -33,6 +33,9 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.*;
 
+/**
+ * Initiates idempotent M-Pesa STK Push and direct-reference payments for tenant units and queries status.
+ */
 @RestController
 @RequestMapping("/api/payments")
 @Tag(name = "Payments", description = "T06, AD05 idempotent M-Pesa & direct reference payments")

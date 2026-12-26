@@ -6,6 +6,9 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Captures a versioned rent and deposit listing proposal submitted for independent review and approval.
+ */
 @Entity
 @Table(name = "listing_versions")
 @Getter

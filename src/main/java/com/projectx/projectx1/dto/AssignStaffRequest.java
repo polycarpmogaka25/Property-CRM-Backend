@@ -6,6 +6,9 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.util.Locale;
 
+/**
+ * Request payload for assigning or registering a staff member on a property with optional agent details.
+ */
 @Schema(description = "Payload for a Landlord to register or assign a Caretaker or Agent to a property")
 public record AssignStaffRequest(
 

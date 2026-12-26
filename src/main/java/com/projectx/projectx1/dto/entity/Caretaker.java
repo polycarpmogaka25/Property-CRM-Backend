@@ -11,6 +11,9 @@ import java.time.ZoneId;
 
 import static com.projectx.projectx1.dto.AuthProvider.LOCAL;
 
+/**
+ * Represents a caretaker user assigned to oversee a single property under an employing landlord.
+ */
 @Entity
 @Table(name = "caretakers")
 @DiscriminatorValue("CARETAKER")

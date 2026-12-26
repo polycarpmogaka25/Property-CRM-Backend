@@ -12,6 +12,9 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import static com.projectx.projectx1.dto.AuthProvider.LOCAL;
 
+/**
+ * Abstract base JPA entity for all user roles, implementing Spring Security UserDetails with joined-table inheritance.
+ */
 @Entity
 @Table(name = "users", indexes = {
         @Index(name = "idx_users_email", columnList = "email", unique = true)

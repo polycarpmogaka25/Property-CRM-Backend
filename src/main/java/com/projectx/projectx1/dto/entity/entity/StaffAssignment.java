@@ -7,6 +7,9 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Grants a user time-bound, property-scoped permissions including financial approval limits and departure clearance.
+ */
 @Entity
 @Table(name = "staff_assignments", indexes = @Index(name = "idx_staff_prop", columnList = "userId, propertyId"))
 @Getter

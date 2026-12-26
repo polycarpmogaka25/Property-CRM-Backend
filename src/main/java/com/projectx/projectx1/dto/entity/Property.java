@@ -10,6 +10,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Represents a managed property with its landlord, assigned staff, approval policies, and units.
+ */
 @Entity
 @Table(name = "properties", indexes = {
         @Index(name = "idx_property_code", columnList = "propertyCode", unique = true),

@@ -7,6 +7,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Spring Data JPA repository for querying and persisting VacationNotice entities.
+ */
 public interface VacationNoticeRepository extends JpaRepository<VacationNotice, UUID> {
     boolean existsByTenantIdAndUnitIdAndStatusIn(UUID tenantId, UUID unitId, Collection<String> statuses);
 

@@ -6,6 +6,9 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Records an idempotent payment attempt including M-Pesa STK Push state, receipt reference, and verification metadata.
+ */
 @Entity
 @Table(name = "payment_attempts", indexes = {
         @Index(name = "idx_pa_checkout", columnList = "checkoutRequestId"),

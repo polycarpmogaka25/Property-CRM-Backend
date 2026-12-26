@@ -7,6 +7,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Response projection returning viewing appointment schedule, participants, and status details.
+ */
 @Schema(description = "Viewing appointment details returned by the API")
 public record ViewingAppointmentResponse(
         UUID id,

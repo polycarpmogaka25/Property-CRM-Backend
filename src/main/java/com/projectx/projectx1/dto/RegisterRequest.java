@@ -6,6 +6,9 @@ import jakarta.validation.constraints.*;
 
 import java.util.Locale;
 
+/**
+ * Request payload for registering a new user account with optional role-specific fields.
+ */
 @Schema(description = "Payload for registering a new user")
 public record RegisterRequest(
 

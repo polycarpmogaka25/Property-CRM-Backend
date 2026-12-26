@@ -6,6 +6,9 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Tracks a workflow maintenance ticket with routing, cost bearer, urgency, recurrence links, and closure metadata.
+ */
 @Entity
 @Table(name = "maintenance_tickets")
 @Getter

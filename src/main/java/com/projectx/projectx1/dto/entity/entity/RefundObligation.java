@@ -6,6 +6,9 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Represents an approved tenant deposit refund obligation awaiting dual-controlled payout execution.
+ */
 @Entity
 @Table(name = "refund_obligations")
 @Getter

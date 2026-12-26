@@ -14,6 +14,9 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Applies verified M-Pesa callback results idempotently, quarantines anomalies to reconciliation, and publishes completion events.
+ */
 @Service
 @RequiredArgsConstructor
 public class PaymentPostingService {

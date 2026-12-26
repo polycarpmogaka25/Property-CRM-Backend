@@ -32,6 +32,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
+/**
+ * Coordinates property viewing bookings, host conflict checks, confirmations, and status transitions.
+ */
 @RestController
 @RequestMapping("/api/viewings")
 @RequiredArgsConstructor

@@ -8,6 +8,9 @@ import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
 
+/**
+ * Request payload for confirming, rescheduling, cancelling, or closing a viewing appointment.
+ */
 @Schema(description = "Payload to confirm, reschedule, complete, or cancel a viewing appointment")
 public record UpdateViewingStatusRequest(
 

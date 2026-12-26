@@ -19,6 +19,9 @@ import org.springframework.web.util.HtmlUtils;
 import java.nio.charset.StandardCharsets;
 import java.time.Year;
 
+/**
+ * Asynchronously sends a welcome email after a user registration transaction commits.
+ */
 @Slf4j
 @Component
 public class RegistrationEmailNotification {

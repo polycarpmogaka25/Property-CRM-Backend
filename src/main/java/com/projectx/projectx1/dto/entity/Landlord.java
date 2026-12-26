@@ -8,6 +8,9 @@ import lombok.experimental.SuperBuilder;
 
 import static com.projectx.projectx1.dto.AuthProvider.LOCAL;
 
+/**
+ * Represents a landlord user who owns properties and holds company, tax PIN, and payout account details.
+ */
 @Entity
 @Table(name = "landlords")
 @DiscriminatorValue("LANDLORD")

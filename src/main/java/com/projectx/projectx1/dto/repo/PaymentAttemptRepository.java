@@ -12,6 +12,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Spring Data JPA repository for querying and persisting PaymentAttempt entities.
+ */
 public interface PaymentAttemptRepository extends JpaRepository<PaymentAttempt, UUID> {
     Optional<PaymentAttempt> findByIdempotencyKey(String key);
 

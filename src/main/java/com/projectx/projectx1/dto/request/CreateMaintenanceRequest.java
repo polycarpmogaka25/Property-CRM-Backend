@@ -10,6 +10,9 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Request payload submitted by a tenant to report a maintenance issue on an occupied unit.
+ */
 @Schema(description = "Payload for a Tenant to submit a maintenance request for their occupied unit")
 public record CreateMaintenanceRequest(
 

@@ -8,6 +8,9 @@ import jakarta.persistence.Table;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
+/**
+ * Represents a system administrator user with optional super-admin privileges and department metadata.
+ */
 @Entity
 @Table(name = "admins")
 @DiscriminatorValue("ADMIN")

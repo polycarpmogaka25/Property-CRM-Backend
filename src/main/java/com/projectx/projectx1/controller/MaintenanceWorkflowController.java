@@ -33,6 +33,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Orchestrates maintenance ticket creation, work order triage, repair quote submission, and approval workflows.
+ */
 @RestController
 @RequestMapping("/api/maintenance")
 @RequiredArgsConstructor

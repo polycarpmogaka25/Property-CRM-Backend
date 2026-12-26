@@ -25,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 
+/**
+ * Handles tenant move-out notices, withdrawals, clearance completion, and deposit settlement initiation.
+ */
 @RestController
 @RequestMapping("/api/vacation-notices")
 @RequiredArgsConstructor

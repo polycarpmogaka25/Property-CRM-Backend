@@ -13,6 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Stores a tenant-submitted maintenance request linked to a unit, assignee, priority, status, and resolution notes.
+ */
 @Entity
 @Table(name = "maintenance_requests", indexes = {
         @Index(name = "idx_maintenance_status_priority", columnList = "status, priority"),

@@ -16,6 +16,9 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.Locale;
 
+/**
+ * Represents a tenant user with identification, emergency contact, onboarding claim token, and lease dates.
+ */
 @Entity
 @Table(name = "tenants", indexes = @Index(name = "idx_tenant_id_number", columnList = "id_number", unique = true))
 @DiscriminatorValue("TENANT")

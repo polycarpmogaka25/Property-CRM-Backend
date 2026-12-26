@@ -7,6 +7,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Records a tenant move-out notice with optimistic locking, short-notice flagging, and clearance status.
+ */
 @Entity
 @Table(name = "vacation_notices")
 @Getter

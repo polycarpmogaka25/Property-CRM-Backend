@@ -10,6 +10,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+/**
+ * Translates validation, optimistic locking, data integrity, and argument exceptions into HTTP error responses.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

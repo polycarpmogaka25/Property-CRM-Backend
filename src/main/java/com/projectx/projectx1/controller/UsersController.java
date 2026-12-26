@@ -46,6 +46,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Handles user registration, local and Google authentication, profile management, and role account endpoints.
+ */
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor

@@ -17,6 +17,9 @@ import java.util.Map;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+/**
+ * Client for Safaricom Daraja M-Pesa APIs handling cached OAuth tokens, STK Push requests, and status queries.
+ */
 @Service
 public class Daraja {
 

@@ -9,6 +9,9 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Persists structured audit trail events for state transitions and sensitive actions across the system.
+ */
 @Service
 @RequiredArgsConstructor
 public class AuditService {

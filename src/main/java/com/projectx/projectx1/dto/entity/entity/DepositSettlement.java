@@ -6,6 +6,9 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Tracks deposit held, approved deductions, disputed amounts, reserved refunds, and payout settlement status.
+ */
 @Entity
 @Table(name = "deposit_settlements")
 @Getter

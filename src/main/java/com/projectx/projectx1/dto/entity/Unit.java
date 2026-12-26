@@ -10,6 +10,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Represents a rentable unit belonging to a property, tracking rent, deposit, listing readiness, and reservation status.
+ */
 @Entity
 @Table(name = "units", uniqueConstraints = {
         @UniqueConstraint(name = "uk_property_unit_number", columnNames = {"property_id", "unitNumber"})

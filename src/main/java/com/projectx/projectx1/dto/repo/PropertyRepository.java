@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Spring Data JPA repository for querying and persisting Property entities.
+ */
 @Repository
 public interface PropertyRepository extends JpaRepository<Property, UUID> {
 

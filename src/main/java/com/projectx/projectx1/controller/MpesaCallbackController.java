@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Receives Safaricom M-Pesa STK Push webhooks and delegates verified results to payment posting.
+ */
 @Slf4j
 @RestController
 @RequestMapping("/mpesa")

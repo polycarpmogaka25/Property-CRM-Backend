@@ -6,6 +6,9 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Represents a payment exception case requiring manual review for mismatches, duplicates, timeouts, or late callbacks.
+ */
 @Entity
 @Table(name = "reconciliation_cases")
 @Getter

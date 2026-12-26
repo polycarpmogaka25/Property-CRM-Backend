@@ -7,6 +7,9 @@ import org.springframework.stereotype.Repository;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Spring Data JPA repository for querying and persisting User entities.
+ */
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
 

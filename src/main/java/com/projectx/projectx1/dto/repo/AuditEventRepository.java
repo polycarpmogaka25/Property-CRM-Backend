@@ -6,6 +6,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Spring Data JPA repository for querying and persisting AuditEvent entities.
+ */
 public interface AuditEventRepository extends JpaRepository<AuditEvent, UUID> {
     List<AuditEvent> findByRecordTypeAndRecordIdOrderByOccurredAtUtcDesc(String recordType, UUID recordId);
 

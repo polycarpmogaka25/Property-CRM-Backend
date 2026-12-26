@@ -6,6 +6,9 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Stores a supplier repair quote submitted against a maintenance ticket for payer consent and approval.
+ */
 @Entity
 @Table(name = "repair_quotes")
 @Getter

@@ -4,6 +4,9 @@ import module java.base;
 import com.projectx.projectx1.dto.UnitStatus;
 import com.projectx.projectx1.dto.UserRole;
 
+/**
+ * Response projection returning the authenticated user profile details without sensitive credentials.
+ */
 public record UserProfileResponse(
         UUID id,
         String email,

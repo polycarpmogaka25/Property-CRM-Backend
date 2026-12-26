@@ -12,6 +12,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Spring Data JPA repository for querying and persisting ViewingAppointment entities.
+ */
 @Repository
 public interface ViewingAppointmentRepository extends JpaRepository<ViewingAppointment, UUID> {
 

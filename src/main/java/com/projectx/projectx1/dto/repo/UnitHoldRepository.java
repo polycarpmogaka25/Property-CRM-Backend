@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Spring Data JPA repository for querying and persisting UnitHold entities.
+ */
 public interface UnitHoldRepository extends JpaRepository<UnitHold, UUID> {
     Optional<UnitHold> findFirstByUnitIdAndStatusIn(UUID unitId, Collection<String> statuses);
 

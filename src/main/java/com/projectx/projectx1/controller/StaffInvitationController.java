@@ -42,6 +42,9 @@ import java.time.LocalDate;
 import java.util.*;
 import java.math.BigDecimal;
 
+/**
+ * Manages property-scoped staff invitations, acceptance onboarding, and access revocation.
+ */
 @RestController
 @RequestMapping("/api/invitations")
 @RequiredArgsConstructor

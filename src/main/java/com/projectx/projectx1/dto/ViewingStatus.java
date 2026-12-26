@@ -2,6 +2,9 @@ package com.projectx.projectx1.dto;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 
+/**
+ * Enumerates the scheduling and outcome states of a viewing appointment.
+ */
 public enum ViewingStatus {
     PENDING,
     CONFIRMED,

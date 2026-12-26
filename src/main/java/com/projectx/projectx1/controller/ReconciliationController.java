@@ -18,6 +18,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 
+/**
+ * Lists and resolves M-Pesa payment reconciliation exception cases for admins and landlords.
+ */
 @RestController
 @RequestMapping("/api/reconciliation")
 @RequiredArgsConstructor

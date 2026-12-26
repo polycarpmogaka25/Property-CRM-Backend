@@ -5,6 +5,9 @@ import com.projectx.projectx1.dto.entity.entity.Receipt;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Response projection exposing payment receipt details, transaction metadata, and email delivery status.
+ */
 public record ReceiptResponse(
         UUID id,
         String receiptNumber,

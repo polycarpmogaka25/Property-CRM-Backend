@@ -6,6 +6,9 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Tracks a temporary reservation hold placed on a unit for a tenant prior to payment and lease conversion.
+ */
 @Entity
 @Table(name = "unit_holds")
 @Getter

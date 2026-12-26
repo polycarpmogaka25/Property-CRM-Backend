@@ -6,6 +6,9 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.Immutable;
 
+/**
+ * Immutable audit log entry capturing actor, state transition, timestamps, snapshots, and correlation ID.
+ */
 @Entity
 @Immutable
 @Table(name = "audit_events", indexes = {

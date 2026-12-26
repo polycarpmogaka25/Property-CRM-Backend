@@ -17,6 +17,9 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Scheduled job that expires overdue viewings, holds, and unsigned lease offers, and escalates timed-out payments to reconciliation.
+ */
 @Component
 @RequiredArgsConstructor
 class DeadlineEscalationJob {

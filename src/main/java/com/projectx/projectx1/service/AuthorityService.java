@@ -14,6 +14,9 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Centralizes JWT claim extraction, property-scoped access checks, and segregation-of-duties approval rules.
+ */
 @Service("authorityService")
 @RequiredArgsConstructor
 public class AuthorityService {

@@ -28,6 +28,9 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Handles deposit settlement refund approvals and dual-controlled payout execution.
+ */
 @RestController
 @RequestMapping("/api/settlements")
 @RequiredArgsConstructor

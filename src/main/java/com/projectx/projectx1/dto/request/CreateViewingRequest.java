@@ -8,6 +8,9 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Request payload for booking a property or unit viewing appointment.
+ */
 @Schema(description = "Payload for a Tenant to request a property or unit viewing")
 public record CreateViewingRequest(
 

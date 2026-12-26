@@ -12,6 +12,9 @@ import lombok.experimental.SuperBuilder;
 import java.math.BigDecimal;
 import java.util.Locale;
 
+/**
+ * Represents a property agent user linked to a landlord with agency, license, and commission details.
+ */
 @Entity
 @Table(name = "agents")
 @DiscriminatorValue("AGENT")

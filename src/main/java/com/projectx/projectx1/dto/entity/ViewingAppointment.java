@@ -10,6 +10,9 @@ import lombok.experimental.SuperBuilder;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Records a scheduled property or unit viewing appointment with host assignment, deadlines, and status tracking.
+ */
 @Entity
 @Table(name = "viewing_appointments", indexes = {
         @Index(name = "idx_viewing_scheduled_status", columnList = "scheduledAt, status"),

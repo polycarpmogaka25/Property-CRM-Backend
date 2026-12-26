@@ -8,6 +8,9 @@ import jakarta.validation.constraints.Size;
 
 import java.util.Locale;
 
+/**
+ * Request payload containing email and password credentials for local authentication.
+ */
 @Schema(description = "Credentials required to authenticate a user")
 public record LoginRequest(
 

@@ -33,6 +33,9 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 
+/**
+ * Supports tenant onboarding with claim tokens and scoped lookup by government ID number.
+ */
 @RestController
 @RequestMapping("/api/tenants")
 @RequiredArgsConstructor

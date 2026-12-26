@@ -77,7 +77,7 @@ public class DataSeederConfig {
                         .build();
 
                 userRepository.save(admin);
-                System.out.println("Seeded default ADMIN user: " + adminEmail);
+                log.info("Seeded default ADMIN user: {}", adminEmail);
             }
 
             seedStaffUser(userRepository, passwordEncoder,

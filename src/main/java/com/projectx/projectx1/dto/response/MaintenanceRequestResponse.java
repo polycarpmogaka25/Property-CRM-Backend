@@ -9,6 +9,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Response projection returning maintenance request details including unit, tenant, and assignee information.
+ */
 public record MaintenanceRequestResponse(
         UUID id,
         UUID unitId,

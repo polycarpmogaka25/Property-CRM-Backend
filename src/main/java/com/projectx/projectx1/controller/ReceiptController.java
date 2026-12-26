@@ -29,6 +29,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Provides endpoints to list, retrieve, download as PDF, and email payment receipts with ownership checks.
+ */
 @RestController
 @RequestMapping("/api/receipts")
 @RequiredArgsConstructor

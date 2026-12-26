@@ -8,6 +8,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Spring Data JPA repository for querying and persisting Lease entities.
+ */
 public interface LeaseRepository extends JpaRepository<Lease, UUID> {
     List<Lease> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
 

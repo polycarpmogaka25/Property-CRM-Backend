@@ -31,6 +31,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Handles tenant maintenance request submission, listing, and status updates for occupied units.
+ */
 @RestController
 @RequestMapping("/api/maintenance-requests")
 @RequiredArgsConstructor

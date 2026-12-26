@@ -26,6 +26,9 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
 import java.util.*;
 
+/**
+ * Manages public unit availability search, listing version approvals, and tenant unit holds.
+ */
 @RestController
 @RequestMapping("/api/units")
 @RequiredArgsConstructor

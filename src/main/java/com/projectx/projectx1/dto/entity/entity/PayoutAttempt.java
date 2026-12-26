@@ -6,6 +6,9 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Records an individual refund payout execution attempt linked to a refund obligation and unique reference.
+ */
 @Entity
 @Table(name = "payout_attempts")
 @Getter
