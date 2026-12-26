@@ -13,6 +13,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/**
+ * Unit tests for {@link JwtService} token generation and {@link DeadlinePolicy} calculations.
+ */
 class JwtAndPolicyTest {
 
     @Test

@@ -5,6 +5,7 @@ import com.projectx.projectx1.dto.entity.entity.PaymentAttempt;
 import com.projectx.projectx1.dto.entity.entity.ReconciliationCase;
 import com.projectx.projectx1.dto.repo.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,9 +26,18 @@ public class PaymentPostingService {
 
     private final AuditService audit;
 
+    private final ApplicationEventPublisher eventPublisher;
+
     @Transactional
     public void applyProviderResult(String checkoutRequestId, int resultCode, String resultDesc,
                                     String receipt, Long reportedAmountMinor, String source) {
+        applyProviderResult(checkoutRequestId, resultCode, resultDesc, receipt, reportedAmountMinor, source, null);
+    }
+
+    @Transactional
+    public void applyProviderResult(String checkoutRequestId, int resultCode, String resultDesc,
+                                    String receipt, Long reportedAmountMinor, String source,
+                                    Instant transactionTime) {
         var attemptOpt = attempts.findByCheckoutRequestIdForUpdate(checkoutRequestId);
         if (attemptOpt.isEmpty()) {
             openRecon(null, null, checkoutRequestId, receipt, reportedAmountMinor, "UNKNOWN_CHECKOUT");
@@ -79,12 +89,16 @@ public class PaymentPostingService {
 
         // Post once
         String prior = a.getStatus();
+        Instant now = Instant.now();
+        Instant effectiveTxTime = transactionTime != null ? transactionTime : now;
         a.setMpesaReceiptNumber(receipt);
         a.setStatus("COMPLETED");
         a.setProviderDesc(resultDesc);
-        a.setPaidAt(Instant.now());
+        a.setTransactionTime(effectiveTxTime);
+        a.setPaidAt(now);
         attempts.save(a);
         audit.record("PAYMENT_ATTEMPT", a.getId(), prior, "COMPLETED", a.getTenantId(), null, a.getPropertyId(), source + " receipt=" + receipt, a.getVersion());
+        eventPublisher.publishEvent(new PaymentCompletedEvent(a.getId(), effectiveTxTime));
 
     }
 

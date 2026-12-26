@@ -17,6 +17,9 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
+/**
+ * Unit tests for available-unit filtering in {@link UnitWorkflowController}.
+ */
 class UnitWorkflowControllerTest {
 
     @Test

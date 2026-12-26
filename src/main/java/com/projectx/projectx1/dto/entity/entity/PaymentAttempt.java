@@ -54,6 +54,7 @@ public class PaymentAttempt {
     private String status; // INITIATED, PENDING, VERIFYING, COMPLETED, FAILED, CANCELLED, EXPIRED, TRANSFERRED_TO_RECONCILIATION
     private String providerDesc;
     private UUID verifiedBy;
+    private Instant transactionTime;
     private Instant paidAt;
     @Column(nullable = false)
     private Instant createdAt;

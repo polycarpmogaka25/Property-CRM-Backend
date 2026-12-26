@@ -2,6 +2,9 @@ package com.projectx.projectx1.config;
 
 import module java.base;
 
+/**
+ * Defines constants and utility methods for business deadlines and policies.
+ */
 public final class DeadlinePolicy {
     public static final ZoneId NAIROBI = ZoneId.of("Africa/Nairobi");
     public static final Duration VIEWING_CONFIRM_WINDOW = Duration.ofHours(24);

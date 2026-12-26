@@ -8,19 +8,25 @@ import com.projectx.projectx1.dto.repo.ReconciliationCaseRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
+/**
+ * Unit tests for provider result posting and reconciliation in {@link PaymentPostingService}.
+ */
 class PaymentPostingServiceTest {
 
     private PaymentAttemptRepository attempts;
     private ReconciliationCaseRepository reconCases;
     private UnitRepository units;
     private AuditService audit;
+    private ApplicationEventPublisher eventPublisher;
     private PaymentPostingService service;
 
     @BeforeEach
@@ -29,7 +35,8 @@ class PaymentPostingServiceTest {
         reconCases = mock(ReconciliationCaseRepository.class);
         units = mock(UnitRepository.class);
         audit = mock(AuditService.class);
-        service = new PaymentPostingService(attempts, reconCases, units, audit);
+        eventPublisher = mock(ApplicationEventPublisher.class);
+        service = new PaymentPostingService(attempts, reconCases, units, audit, eventPublisher);
     }
 
     private PaymentAttempt attempt(String status) {
@@ -127,6 +134,23 @@ class PaymentPostingServiceTest {
         verify(audit).record(eq("PAYMENT_ATTEMPT"), eq(attempt.getId()),
                 eq("PENDING"), eq("COMPLETED"), eq(attempt.getTenantId()),
                 isNull(), eq(attempt.getPropertyId()), contains("receipt=REC1"), eq(1L));
+        verify(eventPublisher).publishEvent((Object) argThat((Object event) ->
+                event instanceof PaymentCompletedEvent pce
+                        && attempt.getId().equals(pce.paymentAttemptId())
+                        && pce.transactionTime() != null));
+    }
+
+    @Test
+    void successfulPaymentPreservesProviderTransactionTime() {
+        PaymentAttempt attempt = attempt("PENDING");
+        Instant txTime = Instant.parse("2026-12-26T14:15:30Z");
+        when(attempts.findByCheckoutRequestIdForUpdate("checkout-1")).thenReturn(Optional.of(attempt));
+        when(attempts.findByMpesaReceiptNumber("REC2")).thenReturn(Optional.empty());
+
+        service.applyProviderResult("checkout-1", 0, "Success", "REC2", 12_500L, "CALLBACK", txTime);
+
+        assertEquals(txTime, attempt.getTransactionTime());
+        verify(eventPublisher).publishEvent(new PaymentCompletedEvent(attempt.getId(), txTime));
     }
 
     @Test

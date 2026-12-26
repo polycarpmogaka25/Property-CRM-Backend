@@ -23,6 +23,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
+/**
+ * Configures Spring Security for the application, including JWT authentication and endpoint authorization.
+ */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity

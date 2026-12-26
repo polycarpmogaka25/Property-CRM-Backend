@@ -24,6 +24,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/**
+ * Unit tests for {@link AuditService} event recording and {@link AuthorityService} access checks.
+ */
 class AuditAndAuthorityTest {
 
     @Test

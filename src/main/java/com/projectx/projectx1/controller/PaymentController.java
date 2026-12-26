@@ -6,6 +6,7 @@ import com.projectx.projectx1.dto.repo.PaymentAttemptRepository;
 import com.projectx.projectx1.dto.repo.UnitRepository;
 import com.projectx.projectx1.service.AuditService;
 import com.projectx.projectx1.service.AuthorityService;
+import com.projectx.projectx1.service.PaymentCompletedEvent;
 import com.projectx.projectx1.utils.Daraja;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -13,6 +14,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -48,15 +50,19 @@ public class PaymentController {
 
     private final TransactionTemplate transactions;
 
+    private final ApplicationEventPublisher eventPublisher;
+
     public PaymentController(PaymentAttemptRepository attempts, UnitRepository units,
                              AuthorityService authority, AuditService audit, Daraja daraja,
-                             PlatformTransactionManager transactionManager) {
+                             PlatformTransactionManager transactionManager,
+                             ApplicationEventPublisher eventPublisher) {
         this.attempts = attempts;
         this.units = units;
         this.authority = authority;
         this.audit = audit;
         this.daraja = daraja;
         this.transactions = new TransactionTemplate(transactionManager);
+        this.eventPublisher = eventPublisher;
     }
 
     @Operation(summary = "Initiate M-Pesa STK Push (202) or submit direct payment reference for review")
@@ -245,10 +251,13 @@ public class PaymentController {
         }
 
         var decision = req.decision().trim().toUpperCase(Locale.ROOT);
+        Instant completedAt = null;
 
         if ("VERIFIED".equals(decision)) {
+            completedAt = Instant.now();
             a.setStatus("COMPLETED");
-            a.setPaidAt(Instant.now());
+            a.setTransactionTime(completedAt);
+            a.setPaidAt(completedAt);
             a.setVerifiedBy(actorId);
         } else if ("REJECTED".equals(decision)) {
             a.setStatus("FAILED");
@@ -258,6 +267,9 @@ public class PaymentController {
         }
         attempts.save(a);
         audit.record("PAYMENT_ATTEMPT", a.getId(), "VERIFYING", a.getStatus(), actorId, authority.role(jwt), a.getPropertyId(), req.reason(), a.getVersion());
+        if (completedAt != null) {
+            eventPublisher.publishEvent(new PaymentCompletedEvent(a.getId(), completedAt));
+        }
         return ResponseEntity.ok(a);
     }
 

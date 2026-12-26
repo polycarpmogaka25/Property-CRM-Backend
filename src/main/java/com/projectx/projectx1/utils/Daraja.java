@@ -25,11 +25,17 @@ public class Daraja {
     };
 
     private final RestClient client;
+
     private final String key;
+
     private final String secret;
+
     private final String shortcode;
+
     private final String passkey;
+
     private final String callback;
+
     private volatile CachedAccessToken accessToken;
 
     private record CachedAccessToken(String value, Instant expiresAt) {

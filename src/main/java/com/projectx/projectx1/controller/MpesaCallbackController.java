@@ -45,8 +45,13 @@ public class MpesaCallbackController {
 
             var receipt = extractItemString(stkCallback);
             var amountMinor = extractAmountMinor(stkCallback);
+            var transactionTime = extractTransactionTime(stkCallback);
 
-            postingService.applyProviderResult(checkoutRequestId, resultCode, resultDesc, receipt, amountMinor, "CALLBACK");
+            if (transactionTime != null) {
+                postingService.applyProviderResult(checkoutRequestId, resultCode, resultDesc, receipt, amountMinor, "CALLBACK", transactionTime);
+            } else {
+                postingService.applyProviderResult(checkoutRequestId, resultCode, resultDesc, receipt, amountMinor, "CALLBACK");
+            }
         } catch (Exception e) {
             log.error("Error processing M-Pesa callback: {}", e.getMessage(), e);
         }
@@ -88,6 +93,35 @@ public class MpesaCallbackController {
                         ? val.decimalValue()
                         : new BigDecimal(val.asString().trim());
                 return major.movePointRight(2).longValueExact();
+            }
+        }
+        return null;
+    }
+
+    private Instant extractTransactionTime(JsonNode stkCallback) {
+        var items = stkCallback.path("CallbackMetadata").path("Item");
+        if (!items.isArray()) {
+            return null;
+        }
+        for (JsonNode item : items) {
+            if ("TransactionDate".equals(item.path("Name").asString(""))) {
+                var val = item.path("Value");
+                if (val.isMissingNode() || val.isNull()) {
+                    return null;
+                }
+                var raw = val.asString("").trim();
+                if (raw.isEmpty()) {
+                    return null;
+                }
+                try {
+                    var formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+                    return LocalDateTime.parse(raw, formatter)
+                            .atZone(ZoneId.of("Africa/Nairobi"))
+                            .toInstant();
+                } catch (DateTimeParseException ex) {
+                    log.warn("Unable to parse M-Pesa TransactionDate '{}'", raw);
+                    return null;
+                }
             }
         }
         return null;

@@ -4,6 +4,9 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/**
+ * Unit tests for callback URL validation in {@link Daraja}.
+ */
 class DarajaTest {
 
     @Test

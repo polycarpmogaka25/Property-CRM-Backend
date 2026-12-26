@@ -10,6 +10,7 @@ import com.projectx.projectx1.service.AuditService;
 import com.projectx.projectx1.service.AuthorityService;
 import com.projectx.projectx1.utils.Daraja;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
@@ -23,6 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/**
+ * Unit tests for Daraja payment initiation in {@link PaymentController}.
+ */
 class PaymentControllerDarajaTest {
 
     @Test
@@ -33,8 +37,9 @@ class PaymentControllerDarajaTest {
         var audit = mock(AuditService.class);
         var daraja = mock(Daraja.class);
         var transactionManager = mock(PlatformTransactionManager.class);
+        var eventPublisher = mock(ApplicationEventPublisher.class);
         when(transactionManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
-        var controller = new PaymentController(attempts, units, authority, audit, daraja, transactionManager);
+        var controller = new PaymentController(attempts, units, authority, audit, daraja, transactionManager, eventPublisher);
         var storedAttempt = new AtomicReference<PaymentAttempt>();
 
         var tenantId = UUID.randomUUID();

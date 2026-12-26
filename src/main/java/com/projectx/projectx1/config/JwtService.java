@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Service for generating and encoding JSON Web Tokens (JWT) for authentication.
+ */
 @Service
 public class JwtService {
 

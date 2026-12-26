@@ -9,6 +9,7 @@ import com.projectx.projectx1.dto.entity.Property;
 import com.projectx.projectx1.dto.entity.Tenant;
 import com.projectx.projectx1.dto.repo.PropertyRepository;
 import com.projectx.projectx1.dto.repo.UserRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
@@ -16,8 +17,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.sql.SQLException;
@@ -26,10 +25,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.HashSet;
 
+/**
+ * Configures and seeds initial data into the database on application startup.
+ */
+@Slf4j
 @Configuration
 public class DataSeederConfig {
-
-    private static final Logger LOG = LoggerFactory.getLogger(DataSeederConfig.class);
 
     @Bean
     public CommandLineRunner seedDefaultAdmin(
@@ -228,7 +229,7 @@ public class DataSeederConfig {
                 }
             }
             if (skippedDuplicates > 0) {
-                LOG.warn("Skipped {} legacy tenant ID values that normalize to duplicates; those profiles need manual review.",
+                log.warn("Skipped {} legacy tenant ID values that normalize to duplicates; those profiles need manual review.",
                         skippedDuplicates);
             }
         } catch (SQLException ex) {
@@ -260,7 +261,7 @@ public class DataSeederConfig {
                 jdbcTemplate.update("UPDATE agents SET license_number = ? WHERE id = ?", entry.getKey(), ids.getFirst());
             }
             if (duplicateCount > 0) {
-                LOG.warn("Found {} legacy agent license values with normalized duplicates; preserved them and deferred the unique index.",
+                log.warn("Found {} legacy agent license values with normalized duplicates; preserved them and deferred the unique index.",
                         duplicateCount);
                 return;
             }
@@ -294,7 +295,7 @@ public class DataSeederConfig {
                         "OR payout_account IS NULL OR TRIM(payout_account) = ''",
                 Integer.class);
         if (missing != null && missing > 0) {
-            LOG.warn("{} existing landlord profiles lack tax or payout details; updates will require valid values.",
+            log.warn("{} existing landlord profiles lack tax or payout details; updates will require valid values.",
                     missing);
         }
     }

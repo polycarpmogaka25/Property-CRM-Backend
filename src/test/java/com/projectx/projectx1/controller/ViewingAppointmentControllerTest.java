@@ -23,6 +23,9 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
+/**
+ * Unit tests for viewing status updates and listing in {@link ViewingAppointmentController}.
+ */
 class ViewingAppointmentControllerTest {
 
     @Test

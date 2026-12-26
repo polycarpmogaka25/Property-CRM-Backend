@@ -19,6 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
+/**
+ * Unit tests for async welcome email delivery in {@link RegistrationEmailNotification}.
+ */
 class RegistrationEmailNotificationTest {
 
     @Test
